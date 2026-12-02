@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoMonitor — Caractéristiques, cote & annonces</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#171e2e; --panel2:#1f2940; --txt:#e8ecf4; --muted:#93a0b8;
+    --accent:#4f8cff; --good:#3ecf8e; --bad:#ff6b6b; --warn:#ffb454; --line:#2a3550;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh}
+  header{background:linear-gradient(135deg,#1b2540,#141b2d);border-bottom:1px solid var(--line);padding:18px 28px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:1.35rem;letter-spacing:.5px}
+  header h1 span{color:var(--accent)}
+  .searchbar{display:flex;gap:10px;flex:1;min-width:280px}
+  input,select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 12px;font-size:.95rem;outline:none}
+  input:focus,select:focus{border-color:var(--accent)}
+  input[type=text]{flex:1}
+  main{display:grid;grid-template-columns:340px 1fr;gap:20px;padding:20px 28px;max-width:1500px;margin:0 auto}
+  @media(max-width:980px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 140px);overflow-y:auto}
+  .car-item{padding:11px 13px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--panel2);transition:.15s}
+  .car-item:hover{border-color:var(--accent)}
+  .car-item.active{border-color:var(--accent);background:#22304f}
+  .car-item .name{font-weight:600}
+  .car-item .sub{color:var(--muted);font-size:.82rem;margin-top:2px}
+  .car-item .price{margin-top:5px;font-size:.9rem;color:var(--good)}
+  h2{font-size:1.1rem;margin-bottom:12px}
+  .detail{display:flex;flex-direction:column;gap:18px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  td{padding:7px 10px;border-bottom:1px solid var(--line)}
+  td:first-child{color:var(--muted);width:55%}
+  .perf{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .perf .tile{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+  .perf .tile b{display:block;font-size:1.15rem;color:var(--accent)}
+  .perf .tile small{color:var(--muted)}
+  .chip{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:4px 11px;font-size:.8rem;margin:3px 4px 3px 0}
+  .chip.equip-ok{border-color:#2c5a44;color:var(--good)}
+  .chart-wrap{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .trend{font-size:.9rem;margin-top:8px}
+  .up{color:var(--bad)} .down{color:var(--good)} .flat{color:var(--warn)}
+  .annonce{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);margin-bottom:8px;flex-wrap:wrap}
+  .annonce .a-title{font-weight:600}
+  .annonce .a-meta{color:var(--muted);font-size:.82rem;margin-top:2px}
+  .annonce .a-price{font-weight:700;color:var(--accent);white-space:nowrap}
+  .badge{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:12px;margin-left:6px;vertical-align:middle}
+  .b-new{background:#173a2b;color:var(--good)} .b-used{background:#3a2f17;color:var(--warn)}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Auto<span>Monitor</span></h1>
+  <div class="searchbar">
+    <input type="text" id="q" placeholder="Rechercher une marque, un modèle…">
+    <select id="f-carburant">
+      <option value="">Tous carburants</option>
+      <option>Essence</option><option>Diesel</option><option>Hybride</option><option>Électrique</option>
+    </select>
+    <select id="f-carrosserie">
+      <option value="">Toutes carrosseries</option>
+      <option>Berline</option><option>SUV</option><option>Compacte</option><option>Sportive</option><option>Break</option>
+    </select>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2>Véhicules suivis</h2>
+    <div class="list" id="carList"></div>
+  </section>
+  <section class="detail" id="detail">
+    <div class="card"><h2 id="d-name">Sélectionnez un véhicule</h2><div id="d-sub" style="color:var(--muted)"></div></div>
+    <div class="grid2">
+      <div class="card"><h2>Caractéristiques</h2><table id="d-specs"></table></div>
+      <div class="card"><h2>Performances</h2><div class="perf" id="d-perf"></div></div>
+    </div>
+    <div class="card"><h2>Équipements</h2><div id="d-equip"></div></div>
+    <div class="card">
+      <h2>Cote — évolution sur 5 ans</h2>
+      <div class="chart-wrap"><svg id="chart" width="100%" height="240" viewBox="0 0 640 240" preserveAspectRatio="none"></svg></div>
+      <div class="trend" id="d-trend"></div>
+    </div>
+    <div class="card">
+      <h2>Annonces correspondantes</h2>
+      <div id="d-annonces"></div>
+    </div>
+  </section>
+</main>
+<script>
+const CARS = [
+  { id:"308", marque:"Peugeot", modele:"308", version:"1.5 BlueHDi 130 Allure", carrosserie:"Compacte", carburant:"Diesel",
+    annee:2021, prixNeuf:32900, coteActuelle:18500,
+    specs:{Moteur:"1.5 BlueHDi 130", Cylindrée:"1499 cm³", Puissance:"130 ch", Couple:"300 Nm", Boîte:"Manuelle 6", Transmission:"Traction", Poids:"1 295 kg", Coffre:"420 L", Places:"5"},
+    perf:{"0 à 100 km/h":"8,7 s", "Vitesse max":"210 km/h", "Consommation":"4,2 L/100 km", "Émissions CO₂":"110 g/km"},
+    equip:["Climatisation auto","GPS","Régulateur adaptatif","Jantes 17\"","Sellerie cuir","Aide au stationnement","Apple CarPlay / Android Auto"],
+    cote:[[2021,32900],[2022,30500],[2023,27200],[2024,22400],[2025,18500],[2026,16400]],
+    annonces:[{titre:"Peugeot 308 1.5 BlueHDi 130 Allure", annee:2021, km:"42 000 km", lieu:"Lyon (69)", prix:"18 900 €", etat:"Occasion"},{titre:"Peugeot 308 130 ch — pack GT", annee:2020, km:"68 500 km", lieu:"Nantes (44)", prix:"16 400 €", etat:"Occasion"},{titre:"Peugeot 308 neuve — stock concession", annee:2025, km:"10 km", lieu:"Paris (75)", prix:"31 500 €", etat:"Neuve"}] },
+  { id:"clio", marque:"Renault", modele:"Clio", version:"1.0 SCe 75 Zen", carrosserie:"Compacte", carburant:"Essence",
+    annee:2022, prixNeuf:18500, coteActuelle:12900,
+    specs:{Moteur:"1.0 SCe 75", Cylindrée:"999 cm³", Puissance:"75 ch", Couple:"95 Nm", Boîte:"Manuelle 5", Transmission:"Traction", Poids:"1 055 kg", Coffre:"300 L", Places:"5"},
+    perf:{"0 à 100 km/h":"14,3 s", "Vitesse max":"160 km/h", "Consommation":"4,6 L/100 km", "Émissions CO₂":"105 g/km"},
+    equip:["Climatisation manuelle","Bluetooth","Régulateur de vitesse","Jantes 16\"","Vitres électriques","Aide au démarrage en côte"],
+    cote:[[2021,17900],[2022,18500],[2023,16800],[2024,14500],[2025,12900],[2026,11800]],
+    annonces:[{titre:"Renault Clio 1.0 SCe 75 Zen", annee:2022, km:"31 200 km", lieu:"Bordeaux (33)", prix:"12 990 €", etat:"Occasion"},{titre:"Renault Clio TCe 90 Intens", annee:2021, km:"55 000 km", lieu:"Lille (59)", prix:"13 500 €", etat:"Occasion"}] },
+  { id:"3008", marque:"Peugeot", modele:"3008", version:"1.2 PureTech 130 GT", carrosserie:"SUV", carburant:"Essence",
+    annee:2021, prixNeuf:39900, coteActuelle:26700,
+    specs:{Moteur:"1.2 PureTech 130", Cylindrée:"1199 cm³", Puissance:"130 ch", Couple:"230 Nm", Boîte:"Automatique 8", Transmission:"Traction", Poids:"1 410 kg", Coffre:"520 L", Places:"5"},
+    perf:{"0 à 100 km/h":"9,7 s", "Vitesse max":"207 km/h", "Consommation":"5,8 L/100 km", "Émissions CO₂":"132 g/km"},
+    equip:["i-Cockpit 3D","Climatisation bizone","GPS 3D connecté","Régulateur adaptatif","Jantes 19\"","Sellerie Alcantara","Hayon mains libres"],
+    cote:[[2021,39900],[2022,38200],[2023,34500],[2024,30100],[2025,26700],[2026,24200]],
+    annonces:[{titre:"Peugeot 3008 1.2 PureTech 130 GT", annee:2021, km:"58 900 km", lieu:"Toulouse (31)", prix:"26 500 €", etat:"Occasion"},{titre:"Peugeot 3008 BlueHDi 130 Allure Pack", annee:2022, km:"39 400 km", lieu:"Rennes (35)", prix:"29 900 €", etat:"Occasion"},{titre:"Peugeot 3008 neuve — disponible", annee:2025, km:"15 km", lieu:"Marseille (13)", prix:"41 200 €", etat:"Neuve"}] },
+  { id:"golf", marque:"Volkswagen", modele:"Golf", version:"1.5 TSI 130 Life", carrosserie:"Compacte", carburant:"Essence",
+    annee:2021, prixNeuf:31200, coteActuelle:21900,
+    specs:{Moteur:"1.5 TSI 130 eTSI", Cylindrée:"1498 cm³", Puissance:"130 ch", Couple:"250 Nm", Boîte:"Automatique DSG7", Transmission:"Traction", Poids:"1 315 kg", Coffre:"380 L", Places:"5"},
+    perf:{"0 à 100 km/h":"8,8 s", "Vitesse max":"214 km/h", "Consommation":"5,4 L/100 km", "Émissions CO₂":"123 g/km"},
+    equip:["Digital Cockpit","Climatisation 3 zones","GPS Discover Pro","Régulateur adaptatif ACC","Jantes 17\"","Sièges chauffants","Apple CarPlay sans fil"],
+    cote:[[2021,31200],[2022,29800],[2023,26900],[2024,23800],[2025,21900],[2026,20100]],
+    annonces:[{titre:"Volkswagen Golf 1.5 TSI 130 Life", annee:2021, km:"47 300 km", lieu:"Strasbourg (67)", prix:"21 900 €", etat:"Occasion"},{titre:"Volkswagen Golf 1.5 TSI 150 Style", annee:2022, km:"33 800 km", lieu:"Montpellier (34)", prix:"24 700 €", etat:"Occasion"}] },
+  { id:"model3", marque:"Tesla", modele:"Model 3", version:"Propulsion Grande Autonomie", carrosserie:"Berline", carburant:"Électrique",
+    annee:2023, prixNeuf:42990, coteActuelle:33900,
+    specs:{Moteur:"Électrique propulsion", Puissance:"283 ch", Couple:"420 Nm", Boîte:"Automatique 1 rapport", Transmission:"Propulsion", Poids:"1 760 kg", Coffre:"649 L", Places:"5", Autonomie:"629 km (WLTP)"},
+    perf:{"0 à 100 km/h":"6,1 s", "Vitesse max":"225 km/h", "Consommation":"14,8 kWh/100 km", "Recharge 10-80%":"~25 min (DC)"},
+    equip:["Écran tactile 15\"","Autopilot de base","Sièges chauffants","Toit panoramique","Superchargeurs inclus","Caméra de recul 360°","Mises à jour OTA"],
+    cote:[[2021,46990],[2022,45990],[2023,42990],[2024,38500],[2025,33900],[2026,31200]],
+    annonces:[{titre:"Tesla Model 3 Propulsion — 2023", annee:2023, km:"28 500 km", lieu:"Paris (75)", prix:"33 900 €", etat:"Occasion"},{titre:"Tesla Model 3 Propulsion — 2024", annee:2024, km:"12 400 km", lieu:"Nice (06)", prix:"37 500 €", etat:"Occasion"},{titre:"Tesla Model 3 neuve — en stock", annee:2025, km:"8 km", lieu:"Lyon (69)", prix:"41 990 €", etat:"Neuve"}] },
+  { id:"tucson", marque:"Hyundai", modele:"Tucson", version:"1.6 T-GDi Hybride 230 N Line", carrosserie:"SUV", carburant:"Hybride",
+    annee:2022, prixNeuf:42500, coteActuelle:30900,
+    specs:{Moteur:"1.6 T-GDi hybride", Cylindrée:"1580 cm³", Puissance:"230 ch", Couple:"350 Nm", Boîte:"Automatique 6", Transmission:"4x2", Poids:"1 625 kg", Coffre:"577 L", Places:"5"},
+    perf:{"0 à 100 km/h":"8,0 s", "Vitesse max":"193 km/h", "Consommation":"5,8 L/100 km", "Émissions CO₂":"132 g/km"},
+    equip:["Double écran 12,3\"","Bluelink connecté","Régulateur adaptatif","Jantes 19\"","Sièges ventilés","Hayon électrique","Apple CarPlay / Android Auto"],
+    cote:[[2021,41900],[2022,42500],[2023,38700],[2024,34200],[2025,30900],[2026,28400]],
+    annonces:[{titre:"Hyundai Tucson Hybride 230 N Line", annee:2022, km:"36 700 km", lieu:"Nantes (44)", prix:"30 900 €", etat:"Occasion"},{titre:"Hyundai Tucson 1.6 T-GDi 150 2WD", annee:2021, km:"61 200 km", lieu:"Clermont-Ferrand (63)", prix:"26 800 €", etat:"Occasion"}] },
+  { id:"911", marque:"Porsche", modele:"911 Carrera", version:"992 Carrera", carrosserie:"Sportive", carburant:"Essence",
+    annee:2020, prixNeuf:118000, coteActuelle:98500,
+    specs:{Moteur:"3.0 flat-6 biturbo", Cylindrée:"2981 cm³", Puissance:"385 ch", Couple:"450 Nm", Boîte:"PDK 8", Transmission:"Propulsion", Poids:"1 505 kg", Coffre:"132 L", Places:"4"},
+    perf:{"0 à 100 km/h":"4,2 s", "Vitesse max":"293 km/h", "Consommation":"9,8 L/100 km", "Émissions CO₂":"223 g/km"},
+    equip:["Pack Sport Chrono","Échappement sport","Jantes 20\"","Sièges sport","PDK","PASM","Apple CarPlay"],
+    cote:[[2021,118000],[2022,116500],[2023,112000],[2024,104000],[2025,98500],[2026,95000]],
+    annonces:[{titre:"Porsche 911 Carrera 992 — PDK", annee:2020, km:"24 000 km", lieu:"Neuilly-sur-Seine (92)", prix:"98 500 €", etat:"Occasion"},{titre:"Porsche 911 Carrera 992 — pack Chrono", annee:2021, km:"15 800 km", lieu:"Cannes (06)", prix:"106 900 €", etat:"Occasion"}] },
+  { id:"octavia", marque:"Škoda", modele:"Octavia", version:"2.0 TDI 150 Style", carrosserie:"Break", carburant:"Diesel",
+    annee:2021, prixNeuf:34700, coteActuelle:21800,
+    specs:{Moteur:"2.0 TDI 150", Cylindrée:"1968 cm³", Puissance:"150 ch", Couple:"360 Nm", Boîte:"Automatique DSG7", Transmission:"Traction", Poids:"1 420 kg", Coffre:"640 L", Places:"5"},
+    perf:{"0 à 100 km/h":"8,7 s", "Vitesse max":"224 km/h", "Consommation":"4,5 L/100 km", "Émissions CO₂":"118 g/km"},
+    equip:["Virtual Cockpit","Climatisation 3 zones","GPS Columbus","Régulateur adaptatif","Jantes 18\"","Hayon électrique","Sièges chauffants"],
+    cote:[[2021,34700],[2022,33100],[2023,29400],[2024,24900],[2025,21800],[2026,19600]],
+    annonces:[{titre:"Škoda Octavia 2.0 TDI 150 Style", annee:2021, km:"52 600 km", lieu:"Dijon (21)", prix:"21 800 €", etat:"Occasion"},{titre:"Škoda Octavia 2.0 TDI 115 Ambition", annee:2020, km:"74 000 km", lieu:"Tours (37)", prix:"18 900 €", etat:"Occasion"}] },
+  { id:"corsa", marque:"Opel", modele:"Corsa", version:"1.2 Turbo 100 GS", carrosserie:"Compacte", carburant:"Essence",
+    annee:2022, prixNeuf:22900, coteActuelle:14200,
+    specs:{Moteur:"1.2 Turbo 100", Cylindrée:"1199 cm³", Puissance:"100 ch", Couple:"190 Nm", Boîte:"Manuelle 6", Transmission:"Traction", Poids:"1 135 kg", Coffre:"309 L", Places:"5"},
+    perf:{"0 à 100 km/h":"10,2 s", "Vitesse max":"188 km/h", "Consommation":"5,1 L/100 km", "Émissions CO₂":"116 g/km"},
+    equip:["Écran tactile 7\"","Climatisation auto","Régulateur","Jantes 16\"","LED IntelliLux","Apple CarPlay / Android Auto"],
+    cote:[[2021,22400],[2022,22900],[2023,20300],[2024,16800],[2025,14200],[2026,12900]],
+    annonces:[{titre:"Opel Corsa 1.2 Turbo 100 GS", annee:2022, km:"27 900 km", lieu:"Lille (59)", prix:"14 200 €", etat:"Occasion"},{titre:"Opel Corsa 1.2 Turbo 100 Edition", annee:2021, km:"44 500 km", lieu:"Rouen (76)", prix:"12 700 €", etat:"Occasion"}] },
+  { id:"kodiaq", marque:"Škoda", modele:"Kodiaq", version:"2.0 TSI 190 4x4 Laurin & Klement", carrosserie:"SUV", carburant:"Essence",
+    annee:2021, prixNeuf:46900, coteActuelle:32900,
+    specs:{Moteur:"2.0 TSI 190", Cylindrée:"1984 cm³", Puissance:"190 ch", Couple:"320 Nm", Boîte:"Automatique DSG7", Transmission:"4x4", Poids:"1 645 kg", Coffre:"720 L", Places:"7"},
+    perf:{"0 à 100 km/h":"8,4 s", "Vitesse max":"220 km/h", "Consommation":"7,2 L/100 km", "Émissions CO₂":"164 g/km"},
+    equip:["Virtual Cockpit","GPS 9,2\"","Sièges cuir ventilés","7 places","Hayon mains libres","4x4","Caméra 360°"],
+    cote:[[2021,46900],[2022,45300],[2023,40800],[2024,35600],[2025,32900],[2026,30500]],
+    annonces:[{titre:"Škoda Kodiaq 2.0 TSI 190 4x4 L&K", annee:2021, km:"49 800 km", lieu:"Grenoble (38)", prix:"32 900 €", etat:"Occasion"},{titre:"Škoda Kodiaq 2.0 TDI 150 Scout", annee:2020, km:"66 300 km", lieu:"Angers (49)", prix:"27 500 €", etat:"Occasion"}] },
+  { id:"208", marque:"Peugeot", modele:"208", version:"e-208 GT Électrique", carrosserie:"Compacte", carburant:"Électrique",
+    annee:2022, prixNeuf:37900, coteActuelle:24900,
+    specs:{Moteur:"Électrique 136 ch", Puissance:"136 ch", Couple:"260 Nm", Boîte:"Réducteur", Transmission:"Traction", Poids:"1 455 kg", Coffre:"311 L", Places:"5", Autonomie:"410 km (WLTP)"},
+    perf:{"0 à 100 km/h":"8,1 s", "Vitesse max":"150 km/h", "Consommation":"15,5 kWh/100 km", "Recharge 10-80%":"~27 min (DC)"},
+    equip:["i-Cockpit 3D","Écran 10\"","Climatisation auto","Régulateur adaptatif","Jantes 17\"","Apple CarPlay / Android Auto"],
+    cote:[[2021,36900],[2022,37900],[2023,32500],[2024,27800],[2025,24900],[2026,22700]],
+    annonces:[{titre:"Peugeot e-208 GT — 2022", annee:2022, km:"22 100 km", lieu:"Toulouse (31)", prix:"24 900 €", etat:"Occasion"},{titre:"Peugeot e-208 Allure — 2021", annee:2021, km:"41 700 km", lieu:"Rennes (35)", prix:"20 500 €", etat:"Occasion"}] },
+  { id:"yaris", marque:"Toyota", modele:"Yaris", version:"1.5 Hybride 116 Design", carrosserie:"Compacte", carburant:"Hybride",
+    annee:2022, prixNeuf:26500, coteActuelle:19800,
+    specs:{Moteur:"1.5 hybride 116", Cylindrée:"1490 cm³", Puissance:"116 ch", Couple:"120 Nm", Boîte:"e-CVT", Transmission:"Traction", Poids:"1 150 kg", Coffre:"286 L", Places:"5"},
+    perf:{"0 à 100 km/h":"9,7 s", "Vitesse max":"175 km/h", "Consommation":"3,8 L/100 km", "Émissions CO₂":"86 g/km"},
+    equip:["Toyota Safety Sense","GPS","Climatisation auto","Régulateur adaptatif","Jantes 16\"","Caméra de recul"],
+    cote:[[2021,25900],[2022,26500],[2023,24100],[2024,21200],[2025,19800],[2026,18600]],
+    annonces:[{titre:"Toyota Yaris 1.5 Hybride 116 Design", annee:2022, km:"29 400 km", lieu:"Bordeaux (33)", prix:"19 800 €", etat:"Occasion"},{titre:"Toyota Yaris 1.5 Hybride 116 Iconic", annee:2021, km:"47 800 km", lieu:"Paris (75)", prix:"17 900 €", etat:"Occasion"}] }
+];
+
+const list = document.getElementById('carList');
+let current = null;
+
+function fmt(n){ return n.toLocaleString('fr-FR'); }
+
+function renderList(){
+  const q = document.getElementById('q').value.toLowerCase();
+  const fc = document.getElementById('f-carburant').value;
+  const fb = document.getElementById('f-carrosserie').value;
+  list.innerHTML = '';
+  CARS.filter(c =>
+    (!q || (c.marque+' '+c.modele+' '+c.version).toLowerCase().includes(q)) &&
+    (!fc || c.carburant === fc) &&
+    (!fb || c.carrosserie === fb)
+  ).forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'car-item' + (current && current.id === c.id ? ' active' : '');
+    div.innerHTML = `<div class="name">${c.marque} ${c.modele}</div>
+      <div class="sub">${c.version} · ${c.carburant} · ${c.carrosserie}</div>
+      <div class="price">Cote actuelle : ${fmt(c.coteActuelle)} €</div>`;
+    div.onclick = () => select(c.id);
+    list.appendChild(div);
+  });
+  if(!list.children.length) list.innerHTML = '<div style="color:var(--muted)">Aucun véhicule ne correspond.</div>';
+}
+
+function select(id){
+  current = CARS.find(c => c.id === id);
+  document.getElementById('d-name').textContent = `${current.marque} ${current.modele} — ${current.version}`;
+  document.getElementById('d-sub').textContent = `${current.annee} · ${current.carburant} · ${current.carrosserie}`;
+  const specs = document.getElementById('d-specs');
+  specs.innerHTML = Object.entries(current.specs).map(([k,v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('');
+  const perf = document.getElementById('d-perf');
+  perf.innerHTML = Object.entries(current.perf).map(([k,v]) => `<div class="tile"><b>${v}</b><small>${k}</small></div>`).join('');
+  document.getElementById('d-equip').innerHTML = current.equip.map(e => `<span class="chip equip-ok">✓ ${e}</span>`).join('');
+  drawChart(current);
+  const annonces = document.getElementById('d-annonces');
+  annonces.innerHTML = current.annonces.map(a => `
+    <div class="annonce">
+      <div><div class="a-title">${a.titre}<span class="badge ${a.etat==='Neuve'?'b-new':'b-used'}">${a.etat}</span></div>
+      <div class="a-meta">${a.annee} · ${a.km} · ${a.lieu}</div></div>
+      <div class="a-price">${a.prix}</div>
+    </div>`).join('');
+  renderList();
+}
+
+function drawChart(c){
+  const svg = document.getElementById('chart');
+  const data = c.cote;
+  const W = 640, H = 240, padL = 56, padR = 16, padT = 18, padB = 30;
+  const years = data.map(d => d[0]);
+  const vals = data.map(d => d[1]);
+  const min = Math.min(...vals) * 0.9, max = Math.max(...vals) * 1.05;
+  const x = i => padL + (W - padL - padR) * i / (data.length - 1);
+  const y = v => padT + (H - padT - padB) * (1 - (v - min) / (max - min));
+  const pts = data.map((d,i) => `${x(i)},${y(d[1])}`).join(' ');
+  let grid = '';
+  for(let g = 0; g <= 4; g++){
+    const gv = min + (max - min) * g / 4;
+    grid += `<line x1="${padL}" y1="${y(gv)}" x2="${W-padR}" y2="${y(gv)}" stroke="#2a3550" stroke-width="1"/>
+      <text x="${padL-8}" y="${y(gv)+4}" fill="#93a0b8" font-size="11" text-anchor="end">${Math.round(gv/1000)}k€</text>`;
+  }
+  const labels = years.map((yr,i) => `<text x="${x(i)}" y="${H-8}" fill="#93a0b8" font-size="11" text-anchor="middle">${yr}</text>`).join('');
+  const dots = data.map((d,i) => `<circle cx="${x(i)}" cy="${y(d[1])}" r="4" fill="#4f8cff"/>`).join('');
+  const first = data[0][1], last = data[data.length-1][1];
+  const pct = ((last - first) / first * 100);
+  const cls = pct < -1 ? 'down' : pct > 1 ? 'up' : 'flat';
+  const arrow = pct < -1 ? '▼' : pct > 1 ? '▲' : '►';
+  document.getElementById('d-trend').innerHTML =
+    `Variation sur 5 ans : <b class="${cls}">${arrow} ${pct.toFixed(1)} %</b> (${fmt(first)} € → ${fmt(last)} €) · Cote actuelle : <b>${fmt(c.coteActuelle)} €</b>`;
+  svg.innerHTML = grid + labels +
+    `<polyline points="${pts}" fill="none" stroke="#4f8cff" stroke-width="2.5"/>` + dots;
+}
+
+document.getElementById('q').addEventListener('input', renderList);
+document.getElementById('f-carburant').addEventListener('change', renderList);
+document.getElementById('f-carrosserie').addEventListener('change', renderList);
+
+renderList();
+select('3008');
+</script>
+</body>
+</html>
