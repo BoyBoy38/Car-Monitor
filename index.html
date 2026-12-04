@@ -623,7 +623,7 @@ function select(id){
   current = allCars().find(c => c.id === id);
   if (!current.cote) current.cote = estimateCote(current);
   applyOverride(current);
-  document.getElementById('d-name').innerHTML = `${current.marque} ${current.modele} — ${current.version || ''}${current.custom ? '<span class="tag-perso">MA LISTE</span>' : ''}`;
+  document.getElementById('d-name').innerHTML = `${current.marque} ${current.modele} — ${current.version || ''}${current.custom ? '<span class="tag-perso">MA LISTE</span>' : ''}${current.fromWeb ? '<span class="tag-perso" style="background:#173a2b;color:var(--good)">EN LIGNE</span>' : ''}`;
   document.getElementById('d-sub').innerHTML = `${current.annee || '—'} · ${current.carburant} · ${current.carrosserie} ` +
     (current.custom ? `· <button class="btn-del" id="btn-del">🗑 Retirer de ma liste</button>` : '');
   if (current.custom) document.getElementById('btn-del').onclick = () => {
@@ -728,44 +728,83 @@ function drawCompare(a, b){
   svg.innerHTML = grid + labels.join('') + series(a.cote, '#4f8cff') + series(b.cote, '#ffb454');
 }
 
-// --- Sélecteur guidé Marque → Modèle → Carburant → Génération ---
+// --- Sélecteur guidé Marque → Modèle → Carburant → Génération (données en ligne via l'API publique NHTSA) ---
 (function initPicker(){
   const sM = document.getElementById('sel-marque'), sMo = document.getElementById('sel-modele'),
         sC = document.getElementById('sel-carb'), sG = document.getElementById('sel-gen');
   const fill = (sel, values, label) => { sel.innerHTML = `<option value="">${label}</option>` + values.map(v => `<option value="${v}">${v}</option>`).join(''); sel.disabled = values.length === 0; };
   const uniq = arr => [...new Set(arr)];
-  fill(sM, uniq(CARS.map(c => c.marque)), '1. Marque…');
+  const enc = encodeURIComponent;
+  const api = url => fetch(url).then(r => r.json());
+  const CARBURANTS = ['Essence','Diesel','Hybride','Hybride rechargeable','Électrique','GPL'];
+  const annees = []; for (let y = new Date().getFullYear(); y >= 2015; y--) annees.push(String(y));
+
+  // 1. Marques : base en ligne NHTSA, repli sur le catalogue local si hors connexion
+  sM.innerHTML = '<option value="">Chargement des marques en ligne…</option>'; sM.disabled = true;
+  api('https://vpic.nhtsa.dot.gov/api/vehicles/GetAllMakes?format=json')
+    .then(d => fill(sM, uniq((d.Results||[]).map(m => m.MakeName).filter(Boolean)).sort((a,b)=>a.localeCompare(b)), '1. Marque…'))
+    .catch(() => { fill(sM, uniq(CARS.map(c => c.marque)), '1. Marque… (mode hors ligne)'); });
+
   sM.onchange = () => {
-    const modeles = uniq(CARS.filter(c => c.marque === sM.value).map(c => c.modele));
-    fill(sMo, modeles, '2. Modèle…'); fill(sC, [], '3. Carburant…'); fill(sG, [], '4. Génération…');
+    sMo.innerHTML = '<option value="">Chargement des modèles…</option>'; sMo.disabled = false;
+    fill(sC, [], '3. Carburant…'); fill(sG, [], '4. Génération (année)…');
+    api(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMake/${enc(sM.value)}?format=json`)
+      .then(d => fill(sMo, uniq((d.Results||[]).map(m => m.ModelName).filter(Boolean)).sort((a,b)=>a.localeCompare(b)), '2. Modèle…'))
+      .catch(() => fill(sMo, uniq(CARS.filter(c => c.marque === sM.value).map(c => c.modele)), '2. Modèle… (hors ligne)'));
   };
-  sMo.onchange = () => {
-    const carbs = uniq(CARS.filter(c => c.marque === sM.value && c.modele === sMo.value).map(c => c.carburant));
-    fill(sC, carbs, '3. Carburant…'); fill(sG, [], '4. Génération…');
-  };
-  sC.onchange = () => {
-    const cars = CARS.filter(c => c.marque === sM.value && c.modele === sMo.value && c.carburant === sC.value);
-    fill(sG, cars.map(c => c.generation || `${c.annee}`), '4. Génération…');
-    sG.onchange = () => {
-      const src = cars.find(c => (c.generation || `${c.annee}`) === sG.value);
-      if (!src) return;
-      const newId = 'cat-' + src.id;
-      const arr = loadCustom();
-      if (arr.length >= 20 && !arr.some(c => c.id === newId)){
-        alert('Votre liste est pleine (20 véhicules max). Retirez un véhicule de "MA LISTE" pour en ajouter un autre.');
-        sM.value = sMo.value = sC.value = sG.value = '';
-        fill(sMo, [], '2. Modèle…'); fill(sC, [], '3. Carburant…'); fill(sG, [], '4. Génération…');
-        return;
-      }
-      if (!arr.some(c => c.id === newId)){
-        const copy = JSON.parse(JSON.stringify(src));
-        copy.id = newId; copy.custom = true; copy.fromCatalog = true; copy.coteUpdated = COTE_MAJ;
-        arr.push(copy); saveCustom(arr);
-      }
-      sM.value = sMo.value = sC.value = sG.value = '';
-      fill(sMo, [], '2. Modèle…'); fill(sC, [], '3. Carburant…'); fill(sG, [], '4. Génération…');
-      renderList(); select(newId);
-    };
+
+  sMo.onchange = () => { fill(sC, CARBURANTS, '3. Carburant…'); fill(sG, [], '4. Génération (année)…'); };
+
+  sC.onchange = () => { fill(sG, annees, '4. Génération (année)…'); };
+
+  sG.onchange = () => {
+    if (!sG.value) return;
+    const year = parseInt(sG.value);
+    const local = CARS.find(c => c.marque.toLowerCase() === sM.value.toLowerCase() && c.modele.toLowerCase() === sMo.value.toLowerCase());
+    sG.innerHTML = '<option value="">Récupération des données en ligne…</option>';
+    api(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear?make=${enc(sM.value)}&model=${enc(sMo.value)}&year=${year}&format=json`)
+      .then(d => {
+        const results = d.Results || [];
+        const get = name => { const it = results.find(r => r.Variable === name && r.Value); return it ? it.Value : null; };
+        let entry;
+        if (local){
+          entry = JSON.parse(JSON.stringify(local));
+          entry.generation = `${local.modele} ${year} (fiche catalogue)`;
+        } else {
+          entry = {
+            marque: sM.value, modele: sMo.value, generation: `${sMo.value} ${year} (données en ligne NHTSA)`,
+            version: `Année ${year} — ${sC.value}`, carrosserie: get('Body Class') || '—', carburant: sC.value,
+            annee: year, prixNeuf: 0, coteActuelle: 0, fromWeb: true,
+            specs: { Moteur: get('Engine Configuration') || '—', Cylindrée: get('Displacement (L)') ? get('Displacement (L)') + ' L' : '—',
+                     Puissance: get('Engine Horsepower') ? get('Engine Horsepower') + ' ch' : '—', Couple: '—',
+                     Boîte: get('Transmission Style') || '—', Transmission: get('Drive Type') || '—', Carrosserie: get('Body Class') || '—' },
+            perf: { "0 à 100 km/h": '—', "1000 m DA": '—', "Vitesse max": '—', "Consommation": get('Combined MPG') ? get('Combined MPG') + ' MPG' : '—' },
+            equip: []
+          };
+        }
+        entry.id = 'web-' + sM.value + '-' + sMo.value + '-' + year;
+        entry.custom = true; entry.fromWeb = true; entry.coteUpdated = COTE_MAJ;
+        const arr = loadCustom();
+        if (arr.length >= 20 && !arr.some(c => c.id === entry.id)){
+          alert('Votre liste est pleine (20 véhicules max). Retirez un véhicule de "MA LISTE" pour en ajouter un autre.');
+        } else if (!arr.some(c => c.id === entry.id)){
+          arr.push(entry); saveCustom(arr);
+        }
+        sM.value = ''; fill(sMo, [], '2. Modèle…'); fill(sC, [], '3. Carburant…'); fill(sG, [], '4. Génération (année)…');
+        renderList(); select(entry.id);
+      })
+      .catch(() => {
+        if (local){
+          const entry = JSON.parse(JSON.stringify(local));
+          entry.id = 'web-' + local.id; entry.custom = true; entry.coteUpdated = COTE_MAJ;
+          const arr = loadCustom();
+          if (!arr.some(c => c.id === entry.id) && arr.length < 20){ arr.push(entry); saveCustom(arr); }
+          renderList(); select(entry.id);
+        } else {
+          alert('Modèle introuvable en ligne pour cette année. Choisissez une autre année ou utilisez le formulaire manuel.');
+          fill(sG, annees, '4. Génération (année)…');
+        }
+      });
   };
 })();
 
@@ -817,7 +856,7 @@ function drawChart(c){
   const W = 640, H = 240, padL = 56, padR = 16, padT = 18, padB = 30;
   const years = data.map(d => d[0]);
   const vals = data.map(d => d[1]);
-  const min = Math.min(...vals) * 0.9, max = Math.max(...vals) * 1.05;
+  const min = Math.min(...vals) * 0.9, max = Math.max(...vals) * 1.05 + (Math.max(...vals) === 0 ? 1 : 0);
   const x = i => padL + (W - padL - padR) * i / (data.length - 1);
   const y = v => padT + (H - padT - padB) * (1 - (v - min) / (max - min));
   const pts = data.map((d,i) => `${x(i)},${y(d[1])}`).join(' ');
@@ -830,7 +869,8 @@ function drawChart(c){
   const labels = years.map((yr,i) => `<text x="${x(i)}" y="${H-8}" fill="#93a0b8" font-size="11" text-anchor="middle">${yr}</text>`).join('');
   const dots = data.map((d,i) => `<circle cx="${x(i)}" cy="${y(d[1])}" r="4" fill="#4f8cff"/>`).join('');
   const first = data[0][1], last = data[data.length-1][1];
-  const pct = ((last - first) / first * 100);
+  if (!c.coteActuelle){ document.getElementById('d-trend').innerHTML = '<span style="color:var(--warn)">Cote non disponible en ligne pour ce modèle — retrouvez les annonces réelles ci-dessous (Leboncoin).</span>'; svg.innerHTML=''; return; }
+  const pct = first ? ((last - first) / first * 100) : 0;
   const cls = pct < -1 ? 'down' : pct > 1 ? 'up' : 'flat';
   const arrow = pct < -1 ? '▼' : pct > 1 ? '▲' : '►';
   document.getElementById('d-trend').innerHTML =
