@@ -51,6 +51,16 @@
   .badge{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:12px;margin-left:6px;vertical-align:middle}
   .b-new{background:#173a2b;color:var(--good)} .b-used{background:#3a2f17;color:var(--warn)}
   .hidden{display:none}
+  .btn-add{width:100%;margin-top:12px;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px;font-size:.95rem;font-weight:600;cursor:pointer}
+  .btn-add:hover{filter:brightness(1.1)}
+  .btn-del{background:transparent;border:1px solid var(--bad);color:var(--bad);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:.85rem}
+  #add-form{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  #add-form input,#add-form select{padding:8px 10px;font-size:.88rem}
+  #add-form .row{display:flex;gap:8px}
+  #add-form .row>*{flex:1}
+  #add-form .btn-save{background:var(--good);color:#08281b;border:none;border-radius:8px;padding:9px;font-weight:700;cursor:pointer}
+  #add-form .btn-cancel{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:9px;cursor:pointer}
+  .tag-perso{font-size:.7rem;background:#3a2f17;color:var(--warn);border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -72,6 +82,27 @@
   <section class="card">
     <h2>Véhicules suivis</h2>
     <div class="list" id="carList"></div>
+    <button class="btn-add" id="btn-add">＋ Ajouter un véhicule</button>
+    <form id="add-form" class="hidden">
+      <input id="f-marque" placeholder="Marque * (ex: Audi)" required>
+      <input id="f-modele" placeholder="Modèle * (ex: A4)" required>
+      <input id="f-version" placeholder="Finition / moteur (ex: 40 TDI quattro)">
+      <div class="row">
+        <select id="f-carrosserie2"><option value="Berline">Berline</option><option value="SUV">SUV</option><option value="Compacte">Compacte</option><option value="Sportive">Sportive</option><option value="Break">Break</option><option value="Citadine">Citadine</option></select>
+        <select id="f-carburant2"><option value="Essence">Essence</option><option value="Diesel">Diesel</option><option value="Hybride">Hybride</option><option value="Électrique">Électrique</option></select>
+      </div>
+      <div class="row">
+        <input id="f-annee" type="number" placeholder="Année" min="1990" max="2030">
+        <input id="f-prixNeuf" type="number" placeholder="Prix neuf (€)" min="0">
+      </div>
+      <div class="row">
+        <input id="f-cote" type="number" placeholder="Cote actuelle (€) *" min="0" required>
+        <input id="f-puissance" placeholder="Puissance (ex: 204 ch)">
+      </div>
+      <input id="f-zero" placeholder="0 à 100 km/h (ex: 7,2 s)">
+      <button type="submit" class="btn-save">Enregistrer dans ma liste</button>
+      <button type="button" class="btn-cancel" id="btn-cancel">Annuler</button>
+    </form>
   </section>
   <section class="detail" id="detail">
     <div class="card"><h2 id="d-name">Sélectionnez un véhicule</h2><div id="d-sub" style="color:var(--muted)"></div></div>
@@ -203,6 +234,25 @@ const CARS = [
 const list = document.getElementById('carList');
 let current = null;
 
+const CUSTOM_KEY = 'automonitor_custom_v1';
+function loadCustom(){ try { return JSON.parse(localStorage.getItem(CUSTOM_KEY)) || []; } catch(e){ return []; } }
+function saveCustom(arr){ localStorage.setItem(CUSTOM_KEY, JSON.stringify(arr)); }
+function allCars(){ return CARS.concat(loadCustom()); }
+function estimateCote(c){
+  const now = new Date().getFullYear();
+  const n = Math.max(1, now - (parseInt(c.annee) || now));
+  let dep = 0.08;
+  if (c.prixNeuf > 0 && c.coteActuelle > 0 && c.coteActuelle < c.prixNeuf)
+    dep = 1 - Math.pow(c.coteActuelle / c.prixNeuf, 1 / n);
+  const pts = [];
+  for (let i = 5; i >= 0; i--){
+    const yr = now - i;
+    const yearsSince = Math.max(0, yr - (parseInt(c.annee) || now));
+    pts.push([yr, Math.round(i === 0 ? c.coteActuelle : c.prixNeuf * Math.pow(1 - dep, yearsSince))]);
+  }
+  return pts;
+}
+
 function fmt(n){ return n.toLocaleString('fr-FR'); }
 
 function renderList(){
@@ -210,14 +260,14 @@ function renderList(){
   const fc = document.getElementById('f-carburant').value;
   const fb = document.getElementById('f-carrosserie').value;
   list.innerHTML = '';
-  CARS.filter(c =>
+  allCars().filter(c =>
     (!q || (c.marque+' '+c.modele+' '+c.version).toLowerCase().includes(q)) &&
     (!fc || c.carburant === fc) &&
     (!fb || c.carrosserie === fb)
   ).forEach(c => {
     const div = document.createElement('div');
     div.className = 'car-item' + (current && current.id === c.id ? ' active' : '');
-    div.innerHTML = `<div class="name">${c.marque} ${c.modele}</div>
+    div.innerHTML = `<div class="name">${c.marque} ${c.modele}${c.custom ? ' <span class="tag-perso">MA LISTE</span>' : ''}</div>
       <div class="sub">${c.version} · ${c.carburant} · ${c.carrosserie}</div>
       <div class="price">Cote actuelle : ${fmt(c.coteActuelle)} €</div>`;
     div.onclick = () => select(c.id);
@@ -227,24 +277,66 @@ function renderList(){
 }
 
 function select(id){
-  current = CARS.find(c => c.id === id);
-  document.getElementById('d-name').textContent = `${current.marque} ${current.modele} — ${current.version}`;
-  document.getElementById('d-sub').textContent = `${current.annee} · ${current.carburant} · ${current.carrosserie}`;
+  current = allCars().find(c => c.id === id);
+  if (!current.cote) current.cote = estimateCote(current);
+  document.getElementById('d-name').innerHTML = `${current.marque} ${current.modele} — ${current.version || ''}${current.custom ? '<span class="tag-perso">MA LISTE</span>' : ''}`;
+  document.getElementById('d-sub').innerHTML = `${current.annee || '—'} · ${current.carburant} · ${current.carrosserie} ` +
+    (current.custom ? `· <button class="btn-del" id="btn-del">🗑 Retirer de ma liste</button>` : '');
+  if (current.custom) document.getElementById('btn-del').onclick = () => {
+    saveCustom(loadCustom().filter(c => c.id !== current.id)); current = null; renderList();
+  };
   const specs = document.getElementById('d-specs');
   specs.innerHTML = Object.entries(current.specs).map(([k,v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('');
   const perf = document.getElementById('d-perf');
   perf.innerHTML = Object.entries(current.perf).map(([k,v]) => `<div class="tile"><b>${v}</b><small>${k}</small></div>`).join('');
-  document.getElementById('d-equip').innerHTML = current.equip.map(e => `<span class="chip equip-ok">✓ ${e}</span>`).join('');
+  document.getElementById('d-equip').innerHTML = (current.equip && current.equip.length)
+    ? current.equip.map(e => `<span class="chip equip-ok">✓ ${e}</span>`).join('')
+    : '<span style="color:var(--muted)">Aucun équipement renseigné pour ce véhicule perso.</span>';
   drawChart(current);
   const annonces = document.getElementById('d-annonces');
-  annonces.innerHTML = current.annonces.map(a => `
-    <div class="annonce">
-      <div><div class="a-title">${a.titre}<span class="badge ${a.etat==='Neuve'?'b-new':'b-used'}">${a.etat}</span></div>
-      <div class="a-meta">${a.annee} · ${a.km} · ${a.lieu}</div></div>
-      <div class="a-price">${a.prix}</div>
-    </div>`).join('');
+  if (current.annonces && current.annonces.length){
+    annonces.innerHTML = current.annonces.map(a => `
+      <div class="annonce">
+        <div><div class="a-title">${a.titre}<span class="badge ${a.etat==='Neuve'?'b-new':'b-used'}">${a.etat}</span></div>
+        <div class="a-meta">${a.annee} · ${a.km} · ${a.lieu}</div></div>
+        <div class="a-price">${a.prix}</div>
+      </div>`).join('');
+  } else {
+    const q = encodeURIComponent(`${current.marque} ${current.modele}`);
+    annonces.innerHTML = `
+      <div class="annonce">
+        <div><div class="a-title">Annonces en ligne pour ${current.marque} ${current.modele}</div>
+        <div class="a-meta">Recherche externe sur Leboncoin — véhicules perso non indexés localement</div></div>
+        <a class="a-price" style="text-decoration:none" href="https://www.leboncoin.fr/recherche/?text=${q}" target="_blank" rel="noopener">Voir les annonces →</a>
+      </div>`;
+  }
   renderList();
 }
+
+document.getElementById('btn-add').onclick = () => document.getElementById('add-form').classList.toggle('hidden');
+document.getElementById('btn-cancel').onclick = () => document.getElementById('add-form').classList.add('hidden');
+document.getElementById('add-form').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const marque = document.getElementById('f-marque').value.trim();
+  const modele = document.getElementById('f-modele').value.trim();
+  const cote = parseInt(document.getElementById('f-cote').value) || 0;
+  if (!marque || !modele || !cote) return;
+  const c = {
+    id: 'c' + Date.now(), custom: true, marque, modele,
+    version: document.getElementById('f-version').value.trim(),
+    carrosserie: document.getElementById('f-carrosserie2').value,
+    carburant: document.getElementById('f-carburant2').value,
+    annee: parseInt(document.getElementById('f-annee').value) || new Date().getFullYear(),
+    prixNeuf: parseInt(document.getElementById('f-prixNeuf').value) || cote,
+    coteActuelle: cote,
+    specs: { Finition: document.getElementById('f-version').value.trim() || '—', Puissance: document.getElementById('f-puissance').value.trim() || '—' },
+    perf: { "0 à 100 km/h": document.getElementById('f-zero').value.trim() || '—' },
+    equip: []
+  };
+  const arr = loadCustom(); arr.push(c); saveCustom(arr);
+  ev.target.reset(); document.getElementById('add-form').classList.add('hidden');
+  renderList(); select(c.id);
+});
 
 function drawChart(c){
   const svg = document.getElementById('chart');
@@ -269,7 +361,7 @@ function drawChart(c){
   const cls = pct < -1 ? 'down' : pct > 1 ? 'up' : 'flat';
   const arrow = pct < -1 ? '▼' : pct > 1 ? '▲' : '►';
   document.getElementById('d-trend').innerHTML =
-    `Variation sur 5 ans : <b class="${cls}">${arrow} ${pct.toFixed(1)} %</b> (${fmt(first)} € → ${fmt(last)} €) · Cote actuelle : <b>${fmt(c.coteActuelle)} €</b>`;
+    `Variation sur 5 ans : <b class="${cls}">${arrow} ${pct.toFixed(1)} %</b> (${fmt(first)} € → ${fmt(last)} €) · Cote actuelle : <b>${fmt(c.coteActuelle)} €</b>${c.custom ? ' · <i style="color:var(--warn)">courbe estimée à partir du prix neuf</i>' : ''}`;
   svg.innerHTML = grid + labels +
     `<polyline points="${pts}" fill="none" stroke="#4f8cff" stroke-width="2.5"/>` + dots;
 }
