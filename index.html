@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoMonitor — Caractéristiques, cote & annonces</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#171e2e; --panel2:#1f2940; --txt:#e8ecf4; --muted:#93a0b8;
+    --accent:#4f8cff; --good:#3ecf8e; --bad:#ff6b6b; --warn:#ffb454; --line:#2a3550;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh}
+  header{background:linear-gradient(135deg,#1b2540,#141b2d);border-bottom:1px solid var(--line);padding:18px 28px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:1.35rem;letter-spacing:.5px}
+  header h1 span{color:var(--accent)}
+  .searchbar{display:flex;gap:10px;flex:1;min-width:280px}
+  input,select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 12px;font-size:.95rem;outline:none}
+  input:focus,select:focus{border-color:var(--accent)}
+  input[type=text]{flex:1}
+  main{display:grid;grid-template-columns:340px 1fr;gap:20px;padding:20px 28px;max-width:1500px;margin:0 auto}
+  @media(max-width:980px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 140px);overflow-y:auto}
+  .car-item{padding:11px 13px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--panel2);transition:.15s}
+  .car-item:hover{border-color:var(--accent)}
+  .car-item.active{border-color:var(--accent);background:#22304f}
+  .car-item .name{font-weight:600}
+  .car-item .sub{color:var(--muted);font-size:.82rem;margin-top:2px}
+  .car-item .price{margin-top:5px;font-size:.9rem;color:var(--good)}
+  h2{font-size:1.1rem;margin-bottom:12px}
+  .detail{display:flex;flex-direction:column;gap:18px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  td{padding:7px 10px;border-bottom:1px solid var(--line)}
+  td:first-child{color:var(--muted);width:55%}
+  .perf{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .perf .tile{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+  .perf .tile b{display:block;font-size:1.15rem;color:var(--accent)}
+  .perf .tile small{color:var(--muted)}
+  .chip{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:4px 11px;font-size:.8rem;margin:3px 4px 3px 0}
+  .chip.equip-ok{border-color:#2c5a44;color:var(--good)}
+  .chart-wrap{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .trend{font-size:.9rem;margin-top:8px}
+  .up{color:var(--bad)} .down{color:var(--good)} .flat{color:var(--warn)}
+  .annonce{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);margin-bottom:8px;flex-wrap:wrap}
+  .annonce .a-title{font-weight:600}
+  .annonce .a-meta{color:var(--muted);font-size:.82rem;margin-top:2px}
+  .annonce .a-price{font-weight:700;color:var(--accent);white-space:nowrap}
+  .badge{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:12px;margin-left:6px;vertical-align:middle}
+  .b-new{background:#173a2b;color:var(--good)} .b-used{background:#3a2f17;color:var(--warn)}
+  .hidden{display:none}
+  .btn-add{width:100%;margin-top:12px;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px;font-size:.95rem;font-weight:600;cursor:pointer}
+  .btn-add:hover{filter:brightness(1.1)}
+  .btn-del{background:transparent;border:1px solid var(--bad);color:var(--bad);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:.85rem}
+  #add-form{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  #add-form input,#add-form select{padding:8px 10px;font-size:.88rem}
+  #add-form .row{display:flex;gap:8px}
+  #add-form .row>*{flex:1}
+  #add-form .btn-save{background:var(--good);color:#08281b;border:none;border-radius:8px;padding:9px;font-weight:700;cursor:pointer}
+  #add-form .btn-cancel{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:9px;cursor:pointer}
+  .tag-perso{font-size:.7rem;background:#3a2f17;color:var(--warn);border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+  .maj-info{margin-top:10px;font-size:.88rem;color:var(--muted)}
+  .maj-edit{margin-top:10px;display:flex;gap:8px}
+  .maj-edit input{flex:1}
+  .btn-maj{margin-top:10px;width:auto;background:var(--panel2);color:var(--txt);border:1px solid var(--accent);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:.88rem}
+  .btn-maj:hover{border-color:var(--good)}
+  #maj-save{background:var(--good);color:#08281b;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+  .btn-cmp{float:right;background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:2px 9px;cursor:pointer;font-size:.85rem}
+  .btn-cmp.on{border-color:var(--warn);color:var(--warn);font-weight:700}
+  .cmp-legend{display:flex;gap:18px;font-size:.85rem;margin-bottom:8px}
+  .cmp-legend .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  td.diff, .diff{color:var(--warn);font-weight:700}
+  .cmp-hint{color:var(--muted);font-size:.82rem;margin-top:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Auto<span>Monitor</span></h1>
+  <div class="searchbar">
+    <input type="text" id="q" placeholder="Rechercher une marque, un modèle…">
+    <select id="f-carburant">
+      <option value="">Tous carburants</option>
+      <option>Essence</option><option>Diesel</option><option>Hybride</option><option>Électrique</option>
+    </select>
+    <select id="f-carrosserie">
+      <option value="">Toutes carrosseries</option>
+      <option>Berline</option><option>SUV</option><option>Compacte</option><option>Sportive</option><option>Break</option>
+    </select>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2>Véhicules suivis <span id="ma-liste-count" style="float:right;font-size:.78rem;color:var(--muted);font-weight:400"></span></h2>
+    <div class="card" style="padding:12px;margin-bottom:12px;background:var(--panel2)">
+      <b style="font-size:.9rem">🔎 Trouver un véhicule</b>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px">
+        <select id="sel-marque"><option value="">1. Marque…</option></select>
+        <select id="sel-modele" disabled><option value="">2. Modèle…</option></select>
+        <select id="sel-carb" disabled><option value="">3. Carburant…</option></select>
+        <select id="sel-gen" disabled><option value="">4. Génération…</option></select>
+      </div>
+      <div style="font-size:.78rem;color:var(--muted);margin-top:6px">L'appli remplit seule caractéristiques, performances, cote et annonces.</div>
+    </div>
+    <div class="list" id="carList"></div>
+    <button class="btn-add" id="btn-add">＋ Ajouter un véhicule manuellement</button>
+    <form id="add-form" class="hidden">
+      <input id="f-marque" placeholder="Marque * (ex: Audi)" required>
+      <input id="f-modele" placeholder="Modèle * (ex: A4)" required>
+      <input id="f-version" placeholder="Finition / moteur (ex: 40 TDI quattro)">
+      <div class="row">
+        <select id="f-carrosserie2"><option value="Berline">Berline</option><option value="SUV">SUV</option><option value="Compacte">Compacte</option><option value="Sportive">Sportive</option><option value="Break">Break</option><option value="Citadine">Citadine</option></select>
+        <select id="f-carburant2"><option value="Essence">Essence</option><option value="Diesel">Diesel</option><option value="Hybride">Hybride</option><option value="Électrique">Électrique</option></select>
+      </div>
+      <div class="row">
+        <input id="f-annee" type="number" placeholder="Année" min="1990" max="2030">
+        <input id="f-prixNeuf" type="number" placeholder="Prix neuf (€)" min="0">
+      </div>
+      <input id="f-puissance" placeholder="Puissance (ex: 204 ch) — facultatif">
+      <div style="font-size:.78rem;color:var(--muted)">💡 La cote est fournie automatiquement par l'appli (catalogue ou estimation).</div>
+      <input id="f-zero" placeholder="0 à 100 km/h (ex: 7,2 s)">
+      <input id="f-da" placeholder="1000 m DA (ex: 28,9 s)">
+      <button type="submit" class="btn-save">Enregistrer dans ma liste</button>
+      <button type="button" class="btn-cancel" id="btn-cancel">Annuler</button>
+    </form>
+  </section>
+  <section class="detail" id="detail">
+    <div class="card hidden" id="cmp-card">
+      <h2 id="cmp-title">⚖️ Comparaison</h2>
+      <div class="cmp-hint">Cochez ⚖ sur 2 véhicules de la liste pour les comparer (courbes de cote superposées + caractéristiques).</div>
+      <div class="cmp-legend" id="cmp-legend"></div>
+      <div class="chart-wrap"><svg id="cmp-chart" width="100%" height="240" viewBox="0 0 640 240" preserveAspectRatio="none"></svg></div>
+      <table id="cmp-table" style="margin-top:12px"></table>
+    </div>
+    <div class="card"><h2 id="d-name">Sélectionnez un véhicule</h2><div id="d-sub" style="color:var(--muted)"></div></div>
+    <div class="grid2">
+      <div class="card"><h2>Caractéristiques</h2><table id="d-specs"></table></div>
+      <div class="card"><h2>Performances</h2><div class="perf" id="d-perf"></div></div>
+    </div>
+    <div class="card"><h2>Équipements</h2><div id="d-equip"></div></div>
+    <div class="card">
+      <h2>Cote — évolution sur 5 ans</h2>
+      <div class="chart-wrap"><svg id="chart" width="100%" height="240" viewBox="0 0 640 240" preserveAspectRatio="none"></svg></div>
+      <div class="trend" id="d-trend"></div>
+      <div class="maj-info" id="d-maj"></div>
+      <div class="maj-edit hidden" id="maj-edit">
+        <input type="number" id="maj-val" placeholder="Nouvelle cote (€)" min="0">
+        <button id="maj-save">Enregistrer</button>
+      </div>
+      <button class="btn-maj hidden" id="btn-maj">✏️ Mettre à jour la cote (mensuelle)</button>
+    </div>
+    <div class="card">
+      <h2>Annonces correspondantes</h2>
+      <div id="d-annonces"></div>
+    </div>
+  </section>
+</main>
+<script>
+const CARS = [
+  { id:"308", marque:"Peugeot", generation:"308 III Phase 2 (2021+)", modele:"308", version:"1.5 BlueHDi 130 Allure", carrosserie:"Compacte", carburant:"Diesel",
+    annee:2021, prixNeuf:32900, coteActuelle:18500,
+    specs:{Moteur:"1.5 BlueHDi 130", Cylindrée:"1499 cm³", Puissance:"130 ch", Couple:"300 Nm", Boîte:"Manuelle 6", Transmission:"Traction", Poids:"1 295 kg", Coffre:"420 L", Places:"5"},
+    perf:{"1000 m DA":"29,5 s", "0 à 100 km/h":"8,7 s", "Vitesse max":"210 km/h", "Consommation":"4,2 L/100 km", "Émissions CO₂":"110 g/km"},
+    equip:["Climatisation auto","GPS","Régulateur adaptatif","Jantes 17\"","Sellerie cuir","Aide au stationnement","Apple CarPlay / Android Auto"],
+    cote:[[2021,32900],[2022,30500],[2023,27200],[2024,22400],[2025,18500],[2026,16400]],
+    annonces:[{titre:"Peugeot 308 1.5 BlueHDi 130 Allure", annee:2021, km:"42 000 km", lieu:"Lyon (69)", prix:"18 900 €", etat:"Occasion"},{titre:"Peugeot 308 130 ch — pack GT", annee:2020, km:"68 500 km", lieu:"Nantes (44)", prix:"16 400 €", etat:"Occasion"},{titre:"Peugeot 308 neuve — stock concession", annee:2025, km:"10 km", lieu:"Paris (75)", prix:"31 500 €", etat:"Neuve"}] },
+  { id:"a3", marque:"Audi", generation:"A3 8Y (2020+)", modele:"A3 Sportback", version:"35 TFSI 150 S tronic", carrosserie:"Compacte", carburant:"Essence",
+    annee:2022, prixNeuf:38900, coteActuelle:27900,
+    specs:{Moteur:"2.0 TFSI 150", Cylindrée:"1984 cm³", Puissance:"150 ch", Couple:"320 Nm", Boîte:"S tronic 7", Transmission:"Traction", Poids:"1 395 kg", Coffre:"380 L", Places:"5"},
+    perf:{"1000 m DA":"28,9 s", "0 à 100 km/h":"8,4 s", "Vitesse max":"224 km/h", "Consommation":"6,0 L/100 km", "Émissions CO₂":"137 g/km"},
+    equip:["Virtual Cockpit","MMI Navigation plus","Climatisation 2 zones","Régulateur adaptatif","Jantes 18\"","Sièges sport","Apple CarPlay / Android Auto"],
+    cote:[[2021,38200],[2022,38900],[2023,35100],[2024,30800],[2025,27900],[2026,25600]],
+    annonces:[{titre:"Audi A3 Sportback 35 TFSI 150 S tronic", annee:2022, km:"38 500 km", lieu:"Lyon (69)", prix:"27 900 €", etat:"Occasion"},{titre:"Audi A3 Sportback 30 TFSI 110", annee:2021, km:"57 200 km", lieu:"Paris (75)", prix:"24 500 €", etat:"Occasion"}] },
+  { id:"q5", marque:"Audi", generation:"Q5 FY Phase 2 (2021+)", modele:"Q5", version:"40 TDI 204 quattro S line", carrosserie:"SUV", carburant:"Diesel",
+    annee:2021, prixNeuf:56900, coteActuelle:41200,
+    specs:{Moteur:"2.0 TDI 204", Cylindrée:"1968 cm³", Puissance:"204 ch", Couple:"400 Nm", Boîte:"S tronic 7", Transmission:"quattro", Poids:"1 825 kg", Coffre:"550 L", Places:"5"},
+    perf:{"1000 m DA":"27,8 s", "0 à 100 km/h":"7,2 s", "Vitesse max":"235 km/h", "Consommation":"5,7 L/100 km", "Émissions CO₂":"150 g/km"},
+    equip:["Virtual Cockpit plus","MMI Navigation","Climatisation 3 zones","quattro 4x4","Jantes 19\"","Hayon électrique","Caméra 360°"],
+    cote:[[2021,56900],[2022,55400],[2023,50100],[2024,44800],[2025,41200],[2026,38300]],
+    annonces:[{titre:"Audi Q5 40 TDI 204 quattro S line", annee:2021, km:"52 300 km", lieu:"Nantes (44)", prix:"41 200 €", etat:"Occasion"},{titre:"Audi Q5 45 TFSI 265 quattro", annee:2022, km:"31 800 km", lieu:"Toulouse (31)", prix:"47 900 €", etat:"Occasion"}] },
+  { id:"etron", marque:"Audi", generation:"e-tron 55 (2019+)", modele:"e-tron", version:"55 quattro S", carrosserie:"SUV", carburant:"Électrique",
+    annee:2021, prixNeuf:79900, coteActuelle:47800,
+    specs:{Moteur:"2 moteurs électriques", Puissance:"408 ch", Couple:"664 Nm", Boîte:"Réducteur", Transmission:"quattro", Poids:"2 495 kg", Coffre:"600 L", Places:"5", Autonomie:"436 km (WLTP)"},
+    perf:{"1000 m DA":"25,8 s", "0 à 100 km/h":"5,7 s", "Vitesse max":"200 km/h", "Consommation":"23,0 kWh/100 km", "Recharge 10-80%":"~28 min (DC 150 kW)"},
+    equip:["Virtual Cockpit","MMI tactile","Climatisation 4 zones","quattro électrique","Jantes 20\"","Phares Matrix LED","Pompe à chaleur"],
+    cote:[[2021,79900],[2022,78500],[2023,64900],[2024,53500],[2025,47800],[2026,44000]],
+    annonces:[{titre:"Audi e-tron 55 quattro S — 2021", annee:2021, km:"44 700 km", lieu:"Bordeaux (33)", prix:"47 800 €", etat:"Occasion"},{titre:"Audi e-tron 50 quattro — 2022", annee:2022, km:"26 900 km", lieu:"Lille (59)", prix:"43 500 €", etat:"Occasion"}] },
+  { id:"clio", marque:"Renault", generation:"Clio V (2019+)", modele:"Clio", version:"1.0 SCe 75 Zen", carrosserie:"Compacte", carburant:"Essence",
+    annee:2022, prixNeuf:18500, coteActuelle:12900,
+    specs:{Moteur:"1.0 SCe 75", Cylindrée:"999 cm³", Puissance:"75 ch", Couple:"95 Nm", Boîte:"Manuelle 5", Transmission:"Traction", Poids:"1 055 kg", Coffre:"300 L", Places:"5"},
+    perf:{"1000 m DA":"36,5 s", "0 à 100 km/h":"14,3 s", "Vitesse max":"160 km/h", "Consommation":"4,6 L/100 km", "Émissions CO₂":"105 g/km"},
+    equip:["Climatisation manuelle","Bluetooth","Régulateur de vitesse","Jantes 16\"","Vitres électriques","Aide au démarrage en côte"],
+    cote:[[2021,17900],[2022,18500],[2023,16800],[2024,14500],[2025,12900],[2026,11800]],
+    annonces:[{titre:"Renault Clio 1.0 SCe 75 Zen", annee:2022, km:"31 200 km", lieu:"Bordeaux (33)", prix:"12 990 €", etat:"Occasion"},{titre:"Renault Clio TCe 90 Intens", annee:2021, km:"55 000 km", lieu:"Lille (59)", prix:"13 500 €", etat:"Occasion"}] },
+  { id:"3008", marque:"Peugeot", generation:"3008 II Phase 2 (2021+)", modele:"3008", version:"1.2 PureTech 130 GT", carrosserie:"SUV", carburant:"Essence",
+    annee:2021, prixNeuf:39900, coteActuelle:26700,
+    specs:{Moteur:"1.2 PureTech 130", Cylindrée:"1199 cm³", Puissance:"130 ch", Couple:"230 Nm", Boîte:"Automatique 8", Transmission:"Traction", Poids:"1 410 kg", Coffre:"520 L", Places:"5"},
+    perf:{"1000 m DA":"30,2 s", "0 à 100 km/h":"9,7 s", "Vitesse max":"207 km/h", "Consommation":"5,8 L/100 km", "Émissions CO₂":"132 g/km"},
+    equip:["i-Cockpit 3D","Climatisation bizone","GPS 3D connecté","Régulateur adaptatif","Jantes 19\"","Sellerie Alcantara","Hayon mains libres"],
+    cote:[[2021,39900],[2022,38200],[2023,34500],[2024,30100],[2025,26700],[2026,24200]],
+    annonces:[{titre:"Peugeot 3008 1.2 PureTech 130 GT", annee:2021, km:"58 900 km", lieu:"Toulouse (31)", prix:"26 500 €", etat:"Occasion"},{titre:"Peugeot 3008 BlueHDi 130 Allure Pack", annee:2022, km:"39 400 km", lieu:"Rennes (35)", prix:"29 900 €", etat:"Occasion"},{titre:"Peugeot 3008 neuve — disponible", annee:2025, km:"15 km", lieu:"Marseille (13)", prix:"41 200 €", etat:"Neuve"}] },
+  { id:"golf", marque:"Volkswagen", generation:"Golf VIII (2020+)", modele:"Golf", version:"1.5 TSI 130 Life", carrosserie:"Compacte", carburant:"Essence",
+    annee:2021, prixNeuf:31200, coteActuelle:21900,
+    specs:{Moteur:"1.5 TSI 130 eTSI", Cylindrée:"1498 cm³", Puissance:"130 ch", Couple:"250 Nm", Boîte:"Automatique DSG7", Transmission:"Traction", Poids:"1 315 kg", Coffre:"380 L", Places:"5"},
+    perf:{"1000 m DA":"29,0 s", "0 à 100 km/h":"8,8 s", "Vitesse max":"214 km/h", "Consommation":"5,4 L/100 km", "Émissions CO₂":"123 g/km"},
+    equip:["Digital Cockpit","Climatisation 3 zones","GPS Discover Pro","Régulateur adaptatif ACC","Jantes 17\"","Sièges chauffants","Apple CarPlay sans fil"],
+    cote:[[2021,31200],[2022,29800],[2023,26900],[2024,23800],[2025,21900],[2026,20100]],
+    annonces:[{titre:"Volkswagen Golf 1.5 TSI 130 Life", annee:2021, km:"47 300 km", lieu:"Strasbourg (67)", prix:"21 900 €", etat:"Occasion"},{titre:"Volkswagen Golf 1.5 TSI 150 Style", annee:2022, km:"33 800 km", lieu:"Montpellier (34)", prix:"24 700 €", etat:"Occasion"}] },
+  { id:"model3", marque:"Tesla", generation:"Model 3 restylée (2023+)", modele:"Model 3", version:"Propulsion Grande Autonomie", carrosserie:"Berline", carburant:"Électrique",
+    annee:2023, prixNeuf:42990, coteActuelle:33900,
+    specs:{Moteur:"Électrique propulsion", Puissance:"283 ch", Couple:"420 Nm", Boîte:"Automatique 1 rapport", Transmission:"Propulsion", Poids:"1 760 kg", Coffre:"649 L", Places:"5", Autonomie:"629 km (WLTP)"},
+    perf:{"1000 m DA":"25,5 s", "0 à 100 km/h":"6,1 s", "Vitesse max":"225 km/h", "Consommation":"14,8 kWh/100 km", "Recharge 10-80%":"~25 min (DC)"},
+    equip:["Écran tactile 15\"","Autopilot de base","Sièges chauffants","Toit panoramique","Superchargeurs inclus","Caméra de recul 360°","Mises à jour OTA"],
+    cote:[[2021,46990],[2022,45990],[2023,42990],[2024,38500],[2025,33900],[2026,31200]],
+    annonces:[{titre:"Tesla Model 3 Propulsion — 2023", annee:2023, km:"28 500 km", lieu:"Paris (75)", prix:"33 900 €", etat:"Occasion"},{titre:"Tesla Model 3 Propulsion — 2024", annee:2024, km:"12 400 km", lieu:"Nice (06)", prix:"37 500 €", etat:"Occasion"},{titre:"Tesla Model 3 neuve — en stock", annee:2025, km:"8 km", lieu:"Lyon (69)", prix:"41 990 €", etat:"Neuve"}] },
+  { id:"tucson", marque:"Hyundai", generation:"Tucson III (2021+)", modele:"Tucson", version:"1.6 T-GDi Hybride 230 N Line", carrosserie:"SUV", carburant:"Hybride",
+    annee:2022, prixNeuf:42500, coteActuelle:30900,
+    specs:{Moteur:"1.6 T-GDi hybride", Cylindrée:"1580 cm³", Puissance:"230 ch", Couple:"350 Nm", Boîte:"Automatique 6", Transmission:"4x2", Poids:"1 625 kg", Coffre:"577 L", Places:"5"},
+    perf:{"1000 m DA":"29,3 s", "0 à 100 km/h":"8,0 s", "Vitesse max":"193 km/h", "Consommation":"5,8 L/100 km", "Émissions CO₂":"132 g/km"},
+    equip:["Double écran 12,3\"","Bluelink connecté","Régulateur adaptatif","Jantes 19\"","Sièges ventilés","Hayon électrique","Apple CarPlay / Android Auto"],
+    cote:[[2021,41900],[2022,42500],[2023,38700],[2024,34200],[2025,30900],[2026,28400]],
+    annonces:[{titre:"Hyundai Tucson Hybride 230 N Line", annee:2022, km:"36 700 km", lieu:"Nantes (44)", prix:"30 900 €", etat:"Occasion"},{titre:"Hyundai Tucson 1.6 T-GDi 150 2WD", annee:2021, km:"61 200 km", lieu:"Clermont-Ferrand (63)", prix:"26 800 €", etat:"Occasion"}] },
+  { id:"911", marque:"Porsche", generation:"911 992 (2019+)", modele:"911 Carrera", version:"992 Carrera", carrosserie:"Sportive", carburant:"Essence",
+    annee:2020, prixNeuf:118000, coteActuelle:98500,
+    specs:{Moteur:"3.0 flat-6 biturbo", Cylindrée:"2981 cm³", Puissance:"385 ch", Couple:"450 Nm", Boîte:"PDK 8", Transmission:"Propulsion", Poids:"1 505 kg", Coffre:"132 L", Places:"4"},
+    perf:{"1000 m DA":"22,6 s", "0 à 100 km/h":"4,2 s", "Vitesse max":"293 km/h", "Consommation":"9,8 L/100 km", "Émissions CO₂":"223 g/km"},
+    equip:["Pack Sport Chrono","Échappement sport","Jantes 20\"","Sièges sport","PDK","PASM","Apple CarPlay"],
+    cote:[[2021,118000],[2022,116500],[2023,112000],[2024,104000],[2025,98500],[2026,95000]],
+    annonces:[{titre:"Porsche 911 Carrera 992 — PDK", annee:2020, km:"24 000 km", lieu:"Neuilly-sur-Seine (92)", prix:"98 500 €", etat:"Occasion"},{titre:"Porsche 911 Carrera 992 — pack Chrono", annee:2021, km:"15 800 km", lieu:"Cannes (06)", prix:"106 900 €", etat:"Occasion"}] },
+  { id:"octavia", marque:"Škoda", generation:"Octavia IV (2020+)", modele:"Octavia", version:"2.0 TDI 150 Style", carrosserie:"Break", carburant:"Diesel",
+    annee:2021, prixNeuf:34700, coteActuelle:21800,
+    specs:{Moteur:"2.0 TDI 150", Cylindrée:"1968 cm³", Puissance:"150 ch", Couple:"360 Nm", Boîte:"Automatique DSG7", Transmission:"Traction", Poids:"1 420 kg", Coffre:"640 L", Places:"5"},
+    perf:{"1000 m DA":"29,2 s", "0 à 100 km/h":"8,7 s", "Vitesse max":"224 km/h", "Consommation":"4,5 L/100 km", "Émissions CO₂":"118 g/km"},
+    equip:["Virtual Cockpit","Climatisation 3 zones","GPS Columbus","Régulateur adaptatif","Jantes 18\"","Hayon électrique","Sièges chauffants"],
+    cote:[[2021,34700],[2022,33100],[2023,29400],[2024,24900],[2025,21800],[2026,19600]],
+    annonces:[{titre:"Škoda Octavia 2.0 TDI 150 Style", annee:2021, km:"52 600 km", lieu:"Dijon (21)", prix:"21 800 €", etat:"Occasion"},{titre:"Škoda Octavia 2.0 TDI 115 Ambition", annee:2020, km:"74 000 km", lieu:"Tours (37)", prix:"18 900 €", etat:"Occasion"}] },
+  { id:"corsa", marque:"Opel", generation:"Corsa F (2019+)", modele:"Corsa", version:"1.2 Turbo 100 GS", carrosserie:"Compacte", carburant:"Essence",
+    annee:2022, prixNeuf:22900, coteActuelle:14200,
+    specs:{Moteur:"1.2 Turbo 100", Cylindrée:"1199 cm³", Puissance:"100 ch", Couple:"190 Nm", Boîte:"Manuelle 6", Transmission:"Traction", Poids:"1 135 kg", Coffre:"309 L", Places:"5"},
+    perf:{"1000 m DA":"32,5 s", "0 à 100 km/h":"10,2 s", "Vitesse max":"188 km/h", "Consommation":"5,1 L/100 km", "Émissions CO₂":"116 g/km"},
+    equip:["Écran tactile 7\"","Climatisation auto","Régulateur","Jantes 16\"","LED IntelliLux","Apple CarPlay / Android Auto"],
+    cote:[[2021,22400],[2022,22900],[2023,20300],[2024,16800],[2025,14200],[2026,12900]],
+    annonces:[{titre:"Opel Corsa 1.2 Turbo 100 GS", annee:2022, km:"27 900 km", lieu:"Lille (59)", prix:"14 200 €", etat:"Occasion"},{titre:"Opel Corsa 1.2 Turbo 100 Edition", annee:2021, km:"44 500 km", lieu:"Rouen (76)", prix:"12 700 €", etat:"Occasion"}] },
+  { id:"kodiaq", marque:"Škoda", generation:"Kodiaq Phase 2 (2021+)", modele:"Kodiaq", version:"2.0 TSI 190 4x4 Laurin & Klement", carrosserie:"SUV", carburant:"Essence",
+    annee:2021, prixNeuf:46900, coteActuelle:32900,
+    specs:{Moteur:"2.0 TSI 190", Cylindrée:"1984 cm³", Puissance:"190 ch", Couple:"320 Nm", Boîte:"Automatique DSG7", Transmission:"4x4", Poids:"1 645 kg", Coffre:"720 L", Places:"7"},
+    perf:{"1000 m DA":"29,8 s", "0 à 100 km/h":"8,4 s", "Vitesse max":"220 km/h", "Consommation":"7,2 L/100 km", "Émissions CO₂":"164 g/km"},
+    equip:["Virtual Cockpit","GPS 9,2\"","Sièges cuir ventilés","7 places","Hayon mains libres","4x4","Caméra 360°"],
+    cote:[[2021,46900],[2022,45300],[2023,40800],[2024,35600],[2025,32900],[2026,30500]],
+    annonces:[{titre:"Škoda Kodiaq 2.0 TSI 190 4x4 L&K", annee:2021, km:"49 800 km", lieu:"Grenoble (38)", prix:"32 900 €", etat:"Occasion"},{titre:"Škoda Kodiaq 2.0 TDI 150 Scout", annee:2020, km:"66 300 km", lieu:"Angers (49)", prix:"27 500 €", etat:"Occasion"}] },
+  { id:"208", marque:"Peugeot", generation:"208 II (2019+)", modele:"208", version:"e-208 GT Électrique", carrosserie:"Compacte", carburant:"Électrique",
+    annee:2022, prixNeuf:37900, coteActuelle:24900,
+    specs:{Moteur:"Électrique 136 ch", Puissance:"136 ch", Couple:"260 Nm", Boîte:"Réducteur", Transmission:"Traction", Poids:"1 455 kg", Coffre:"311 L", Places:"5", Autonomie:"410 km (WLTP)"},
+    perf:{"1000 m DA":"30,5 s", "0 à 100 km/h":"8,1 s", "Vitesse max":"150 km/h", "Consommation":"15,5 kWh/100 km", "Recharge 10-80%":"~27 min (DC)"},
+    equip:["i-Cockpit 3D","Écran 10\"","Climatisation auto","Régulateur adaptatif","Jantes 17\"","Apple CarPlay / Android Auto"],
+    cote:[[2021,36900],[2022,37900],[2023,32500],[2024,27800],[2025,24900],[2026,22700]],
+    annonces:[{titre:"Peugeot e-208 GT — 2022", annee:2022, km:"22 100 km", lieu:"Toulouse (31)", prix:"24 900 €", etat:"Occasion"},{titre:"Peugeot e-208 Allure — 2021", annee:2021, km:"41 700 km", lieu:"Rennes (35)", prix:"20 500 €", etat:"Occasion"}] },
+  { id:"yaris", marque:"Toyota", generation:"Yaris IV (2020+)", modele:"Yaris", version:"1.5 Hybride 116 Design", carrosserie:"Compacte", carburant:"Hybride",
+    annee:2022, prixNeuf:26500, coteActuelle:19800,
+    specs:{Moteur:"1.5 hybride 116", Cylindrée:"1490 cm³", Puissance:"116 ch", Couple:"120 Nm", Boîte:"e-CVT", Transmission:"Traction", Poids:"1 150 kg", Coffre:"286 L", Places:"5"},
+    perf:{"1000 m DA":"31,8 s", "0 à 100 km/h":"9,7 s", "Vitesse max":"175 km/h", "Consommation":"3,8 L/100 km", "Émissions CO₂":"86 g/km"},
+    equip:["Toyota Safety Sense","GPS","Climatisation auto","Régulateur adaptatif","Jantes 16\"","Caméra de recul"],
+    cote:[[2021,25900],[2022,26500],[2023,24100],[2024,21200],[2025,19800],[2026,18600]],
+    annonces:[{titre:"Toyota Yaris 1.5 Hybride 116 Design", annee:2022, km:"29 400 km", lieu:"Bordeaux (33)", prix:"19 800 €", etat:"Occasion"},{titre:"Toyota Yaris 1.5 Hybride 116 Iconic", annee:2021, km:"47 800 km", lieu:"Paris (75)", prix:"17 900 €", etat:"Occasion"}] },
+  { id:"p2008", marque:"Peugeot", modele:"2008", generation:"2008 II (2019+)", version:"1.2 PureTech 130 GT Line", carrosserie:"SUV", carburant:"Essence",
+    annee:2022, prixNeuf:32900, coteActuelle:21500,
+    specs:{Moteur:"1.2 PureTech 130", Puissance:"130 ch", Couple:"230 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,0 s", "1000 m DA":"29,8 s", "Vitesse max":"206 km/h", "Consommation":"5,6 L/100 km"},
+    equip:["GPS","Clim auto","Régulateur","Jantes 17\"","CarPlay"],
+    cote:[[2021,32900],[2022,31913],[2023,28952],[2024,23581],[2025,21500],[2026,19995]],
+    annonces:[{titre:"Peugeot 2008 1.2 PureTech 130 GT Line — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"21,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"p508", marque:"Peugeot", modele:"508", generation:"508 II Phase 2 (2023+)", version:"1.5 BlueHDi 130 Allure", carrosserie:"Break", carburant:"Diesel",
+    annee:2023, prixNeuf:42500, coteActuelle:28900,
+    specs:{Moteur:"1.5 BlueHDi 130", Puissance:"130 ch", Couple:"300 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,2 s", "1000 m DA":"30,5 s", "Vitesse max":"220 km/h", "Consommation":"4,5 L/100 km"},
+    equip:["i-Cockpit","Clim 3 zones","ACC","Jantes 18\"","Hayon élec"],
+    cote:[[2021,42500],[2022,41225],[2023,37400],[2024,31025],[2025,28900],[2026,26877]],
+    annonces:[{titre:"Peugeot 508 1.5 BlueHDi 130 Allure — 2023", annee:2023, km:"35 000 km", lieu:"France", prix:"28,900 €".replace(","," "), etat:"Occasion"}] },
+  { id:"megane", marque:"Renault", modele:"Megane", generation:"Megane IV E-Tech (2022+)", version:"EV60 220 ch", carrosserie:"Berline", carburant:"Électrique",
+    annee:2023, prixNeuf:43900, coteActuelle:29800,
+    specs:{Moteur:"Électrique 220 ch", Puissance:"220 ch", Couple:"340 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"7,4 s", "1000 m DA":"27,5 s", "Vitesse max":"160 km/h", "Consommation":"15 kWh/100 km"},
+    equip:["Google Automotive","Écran 12\"","ACC","Jantes 19\"","Recharge DC"],
+    cote:[[2021,43900],[2022,42583],[2023,38632],[2024,32021],[2025,29800],[2026,27714]],
+    annonces:[{titre:"Renault Megane EV60 220 ch — 2023", annee:2023, km:"35 000 km", lieu:"France", prix:"29,800 €".replace(","," "), etat:"Occasion"}] },
+  { id:"captur", marque:"Renault", modele:"Captur", generation:"Captur II Phase 2 (2024+)", version:"1.0 TCe 100", carrosserie:"SUV", carburant:"Essence",
+    annee:2024, prixNeuf:27900, coteActuelle:19500,
+    specs:{Moteur:"1.0 TCe 100", Puissance:"100 ch", Couple:"190 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"11,0 s", "1000 m DA":"34,0 s", "Vitesse max":"180 km/h", "Consommation":"5,4 L/100 km"},
+    equip:["Easy Link","Clim auto","Jantes 17\"","Aide au stationnement"],
+    cote:[[2021,27900],[2022,27063],[2023,24552],[2024,20631],[2025,19500],[2026,18135]],
+    annonces:[{titre:"Renault Captur 1.0 TCe 100 — 2024", annee:2024, km:"35 000 km", lieu:"France", prix:"19,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"polo", marque:"Volkswagen", modele:"Polo", generation:"Polo VI (2021+)", version:"1.0 TSI 95 Life", carrosserie:"Citadine", carburant:"Essence",
+    annee:2022, prixNeuf:21900, coteActuelle:14800,
+    specs:{Moteur:"1.0 TSI 95", Puissance:"95 ch", Couple:"175 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"10,8 s", "1000 m DA":"32,5 s", "Vitesse max":"187 km/h", "Consommation":"5,0 L/100 km"},
+    equip:["Digital Cockpit","Clim auto","Régulateur","CarPlay"],
+    cote:[[2021,21900],[2022,21243],[2023,19272],[2024,15941],[2025,14800],[2026,13764]],
+    annonces:[{titre:"Volkswagen Polo 1.0 TSI 95 Life — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"14,800 €".replace(","," "), etat:"Occasion"}] },
+  { id:"tiguan", marque:"Volkswagen", modele:"Tiguan", generation:"Tiguan II (2016+)", version:"2.0 TDI 150 4Motion", carrosserie:"SUV", carburant:"Diesel",
+    annee:2021, prixNeuf:45900, coteActuelle:32500,
+    specs:{Moteur:"2.0 TDI 150", Puissance:"150 ch", Couple:"360 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,3 s", "1000 m DA":"29,9 s", "Vitesse max":"210 km/h", "Consommation":"5,5 L/100 km"},
+    equip:["4Motion","GPS","ACC","Jantes 18\"","Hayon élec"],
+    cote:[[2021,45900],[2022,44523],[2023,40392],[2024,34151],[2025,32500],[2026,30225]],
+    annonces:[{titre:"Volkswagen Tiguan 2.0 TDI 150 4Motion — 2021", annee:2021, km:"35 000 km", lieu:"France", prix:"32,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"passat", marque:"Volkswagen", modele:"Passat", generation:"Passat VIII Phase 2 (2024+)", version:"1.5 eTSI 150", carrosserie:"Break", carburant:"Hybride",
+    annee:2024, prixNeuf:47900, coteActuelle:33500,
+    specs:{Moteur:"1.5 eTSI 150", Puissance:"150 ch", Couple:"350 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,6 s", "1000 m DA":"29,0 s", "Vitesse max":"220 km/h", "Consommation":"4,5 L/100 km"},
+    equip:["Digital Cockpit","Clim 3 zones","ACC","Jantes 18\"","Matrix LED"],
+    cote:[[2021,47900],[2022,46463],[2023,42152],[2024,35431],[2025,33500],[2026,31155]],
+    annonces:[{titre:"Volkswagen Passat 1.5 eTSI 150 — 2024", annee:2024, km:"35 000 km", lieu:"France", prix:"33,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"a4", marque:"Audi", modele:"A4", generation:"A4 B9 Phase 2 (2019+)", version:"40 TDI 204 quattro", carrosserie:"Berline", carburant:"Diesel",
+    annee:2021, prixNeuf:49900, coteActuelle:34200,
+    specs:{Moteur:"2.0 TDI 204", Puissance:"204 ch", Couple:"400 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"7,6 s", "1000 m DA":"27,8 s", "Vitesse max":"250 km/h", "Consommation":"5,2 L/100 km"},
+    equip:["Virtual Cockpit","MMI Nav","quattro","Jantes 18\"","Sièges chauffants"],
+    cote:[[2021,49900],[2022,48403],[2023,43912],[2024,36561],[2025,34200],[2026,31806]],
+    annonces:[{titre:"Audi A4 40 TDI 204 quattro — 2021", annee:2021, km:"35 000 km", lieu:"France", prix:"34,200 €".replace(","," "), etat:"Occasion"}] },
+  { id:"q3", marque:"Audi", modele:"Q3", generation:"Q3 FY (2021+)", version:"35 TFSI 150 S line", carrosserie:"SUV", carburant:"Essence",
+    annee:2022, prixNeuf:41900, coteActuelle:29800,
+    specs:{Moteur:"2.0 TFSI 150", Puissance:"150 ch", Couple:"320 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,5 s", "1000 m DA":"29,0 s", "Vitesse max":"220 km/h", "Consommation":"6,3 L/100 km"},
+    equip:["Virtual Cockpit","MMI Nav","Jantes 18\"","Hayon élec","Caméra recul"],
+    cote:[[2021,41900],[2022,40643],[2023,36872],[2024,31241],[2025,29800],[2026,27714]],
+    annonces:[{titre:"Audi Q3 35 TFSI 150 S line — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"29,800 €".replace(","," "), etat:"Occasion"}] },
+  { id:"x1", marque:"BMW", modele:"X1", generation:"X1 U11 (2022+)", version:"sDrive18d 150 ch", carrosserie:"SUV", carburant:"Diesel",
+    annee:2023, prixNeuf:46900, coteActuelle:33500,
+    specs:{Moteur:"2.0 diesel 150", Puissance:"150 ch", Couple:"360 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,1 s", "1000 m DA":"30,0 s", "Vitesse max":"210 km/h", "Consommation":"5,0 L/100 km"},
+    equip:["Écran incurvé","Clim 3 zones","ACC","Jantes 18\"","CarPlay"],
+    cote:[[2021,46900],[2022,45493],[2023,41272],[2024,35041],[2025,33500],[2026,31155]],
+    annonces:[{titre:"BMW X1 sDrive18d 150 ch — 2023", annee:2023, km:"35 000 km", lieu:"France", prix:"33,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"x3", marque:"BMW", modele:"X3", generation:"X3 G01 LCI (2021+)", version:"xDrive20d 190 ch", carrosserie:"SUV", carburant:"Diesel",
+    annee:2022, prixNeuf:55900, coteActuelle:39800,
+    specs:{Moteur:"2.0 diesel 190", Puissance:"190 ch", Couple:"400 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"7,8 s", "1000 m DA":"28,2 s", "Vitesse max":"213 km/h", "Consommation":"5,4 L/100 km"},
+    equip:["Écran incurvé","xDrive","ACC","Jantes 19\"","Hayon élec"],
+    cote:[[2021,55900],[2022,54223],[2023,49192],[2024,41701],[2025,39800],[2026,37014]],
+    annonces:[{titre:"BMW X3 xDrive20d 190 ch — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"39,800 €".replace(","," "), etat:"Occasion"}] },
+  { id:"classea", marque:"Mercedes-Benz", modele:"Classe A", generation:"Classe A W177 Phase 2 (2022+)", version:"A 200 163 ch", carrosserie:"Compacte", carburant:"Essence",
+    annee:2022, prixNeuf:42500, coteActuelle:30200,
+    specs:{Moteur:"1.3 turbo 163", Puissance:"163 ch", Couple:"270 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,2 s", "1000 m DA":"28,8 s", "Vitesse max":"225 km/h", "Consommation":"6,0 L/100 km"},
+    equip:["MBUX 10,25\"","Clim auto","ACC","Jantes 17\"","Caméra recul"],
+    cote:[[2021,42500],[2022,41225],[2023,37400],[2024,31675],[2025,30200],[2026,28086]],
+    annonces:[{titre:"Mercedes-Benz Classe A A 200 163 ch — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"30,200 €".replace(","," "), etat:"Occasion"}] },
+  { id:"glc", marque:"Mercedes-Benz", modele:"GLC", generation:"GLC X254 (2022+)", version:"GLC 220 d 4MATIC", carrosserie:"SUV", carburant:"Diesel",
+    annee:2023, prixNeuf:62900, coteActuelle:44700,
+    specs:{Moteur:"2.0 diesel 204", Puissance:"204 ch", Couple:"440 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"7,6 s", "1000 m DA":"27,9 s", "Vitesse max":"235 km/h", "Consommation":"5,5 L/100 km"},
+    equip:["MBUX 11,9\"","4MATIC","ACC","Jantes 19\"","Caméra 360°"],
+    cote:[[2021,62900],[2022,61013],[2023,55352],[2024,46881],[2025,44700],[2026,41571]],
+    annonces:[{titre:"Mercedes-Benz GLC GLC 220 d 4MATIC — 2023", annee:2023, km:"35 000 km", lieu:"France", prix:"44,700 €".replace(","," "), etat:"Occasion"}] },
+  { id:"corolla", marque:"Toyota", modele:"Corolla", generation:"Corolla XII (2019+)", version:"1.8 Hybride 140", carrosserie:"Berline", carburant:"Hybride",
+    annee:2022, prixNeuf:32900, coteActuelle:23400,
+    specs:{Moteur:"1.8 hybride 140", Puissance:"140 ch", Couple:"180 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,2 s", "1000 m DA":"30,0 s", "Vitesse max":"180 km/h", "Consommation":"4,5 L/100 km"},
+    equip:["Toyota Safety Sense","GPS","Clim auto","CarPlay","ACC"],
+    cote:[[2021,32900],[2022,31913],[2023,28952],[2024,24531],[2025,23400],[2026,21762]],
+    annonces:[{titre:"Toyota Corolla 1.8 Hybride 140 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"23,400 €".replace(","," "), etat:"Occasion"}] },
+  { id:"chr", marque:"Toyota", modele:"C-HR", generation:"C-HR II (2023+)", version:"2.0 Hybride 184", carrosserie:"SUV", carburant:"Hybride",
+    annee:2023, prixNeuf:38900, coteActuelle:27900,
+    specs:{Moteur:"2.0 hybride 184", Puissance:"184 ch", Couple:"250 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,3 s", "1000 m DA":"28,6 s", "Vitesse max":"180 km/h", "Consommation":"5,3 L/100 km"},
+    equip:["Toyota Safety Sense","Écran 12,3\"","Jantes 19\"","Hayon élec"],
+    cote:[[2021,38900],[2022,37733],[2023,34232],[2024,29121],[2025,27900],[2026,25947]],
+    annonces:[{titre:"Toyota C-HR 2.0 Hybride 184 — 2023", annee:2023, km:"35 000 km", lieu:"France", prix:"27,900 €".replace(","," "), etat:"Occasion"}] },
+  { id:"rav4", marque:"Toyota", modele:"RAV4", generation:"RAV4 V Phase 2 (2022+)", version:"2.5 Hybride 218 4x4", carrosserie:"SUV", carburant:"Hybride",
+    annee:2022, prixNeuf:46500, coteActuelle:34100,
+    specs:{Moteur:"2.5 hybride 218", Puissance:"218 ch", Couple:"270 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,1 s", "1000 m DA":"28,5 s", "Vitesse max":"180 km/h", "Consommation":"5,9 L/100 km"},
+    equip:["Toyota Safety Sense","4x4","ACC","Jantes 19\"","Hayon élec"],
+    cote:[[2021,46500],[2022,45105],[2023,40920],[2024,35185],[2025,34100],[2026,31713]],
+    annonces:[{titre:"Toyota RAV4 2.5 Hybride 218 4x4 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"34,100 €".replace(","," "), etat:"Occasion"}] },
+  { id:"i30", marque:"Hyundai", modele:"i30", generation:"i30 III Phase 2 (2021+)", version:"1.5 T-GDi 160 N Line", carrosserie:"Compacte", carburant:"Essence",
+    annee:2022, prixNeuf:29900, coteActuelle:20800,
+    specs:{Moteur:"1.5 T-GDi 160", Puissance:"160 ch", Couple:"253 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,4 s", "1000 m DA":"28,9 s", "Vitesse max":"210 km/h", "Consommation":"6,0 L/100 km"},
+    equip:["Double écran 10,25\"","Clim auto","ACC","Jantes 17\"","CarPlay"],
+    cote:[[2021,29900],[2022,29003],[2023,26312],[2024,22061],[2025,20800],[2026,19344]],
+    annonces:[{titre:"Hyundai i30 1.5 T-GDi 160 N Line — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"20,800 €".replace(","," "), etat:"Occasion"}] },
+  { id:"kona", marque:"Hyundai", modele:"Kona", generation:"Kona II (2023+)", version:"1.6 Hybride 141", carrosserie:"SUV", carburant:"Hybride",
+    annee:2023, prixNeuf:34900, coteActuelle:24900,
+    specs:{Moteur:"1.6 hybride 141", Puissance:"141 ch", Couple:"265 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"10,0 s", "1000 m DA":"31,5 s", "Vitesse max":"180 km/h", "Consommation":"4,9 L/100 km"},
+    equip:["Double écran","Bluelink","ACC","Jantes 18\"","Hayon élec"],
+    cote:[[2021,34900],[2022,33853],[2023,30712],[2024,26061],[2025,24900],[2026,23157]],
+    annonces:[{titre:"Hyundai Kona 1.6 Hybride 141 — 2023", annee:2023, km:"35 000 km", lieu:"France", prix:"24,900 €".replace(","," "), etat:"Occasion"}] },
+  { id:"sportage", marque:"Kia", modele:"Sportage", generation:"Sportage V (2021+)", version:"1.6 T-GDi Hybride 230", carrosserie:"SUV", carburant:"Hybride",
+    annee:2022, prixNeuf:42900, coteActuelle:31200,
+    specs:{Moteur:"1.6 T-GDi hybride 230", Puissance:"230 ch", Couple:"350 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,8 s", "1000 m DA":"29,2 s", "Vitesse max":"190 km/h", "Consommation":"5,7 L/100 km"},
+    equip:["Double écran 12,3\"","Clim 3 zones","ACC","Jantes 19\"","Hayon élec"],
+    cote:[[2021,42900],[2022,41613],[2023,37752],[2024,32331],[2025,31200],[2026,29016]],
+    annonces:[{titre:"Kia Sportage 1.6 T-GDi Hybride 230 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"31,200 €".replace(","," "), etat:"Occasion"}] },
+  { id:"ceed", marque:"Kia", modele:"Ceed", generation:"Ceed III Phase 2 (2021+)", version:"1.5 T-GDi 160 GT", carrosserie:"Break", carburant:"Essence",
+    annee:2022, prixNeuf:31500, coteActuelle:21900,
+    specs:{Moteur:"1.5 T-GDi 160", Puissance:"160 ch", Couple:"253 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,6 s", "1000 m DA":"29,0 s", "Vitesse max":"210 km/h", "Consommation":"6,2 L/100 km"},
+    equip:["Écran 10,25\"","Clim auto","ACC","Jantes 17\"","CarPlay"],
+    cote:[[2021,31500],[2022,30555],[2023,27720],[2024,23235],[2025,21900],[2026,20367]],
+    annonces:[{titre:"Kia Ceed 1.5 T-GDi 160 GT — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"21,900 €".replace(","," "), etat:"Occasion"}] },
+  { id:"niro", marque:"Kia", modele:"Niro", generation:"Niro II (2022+)", version:"1.6 Hybride 141", carrosserie:"SUV", carburant:"Hybride",
+    annee:2022, prixNeuf:37900, coteActuelle:27400,
+    specs:{Moteur:"1.6 hybride 141", Puissance:"141 ch", Couple:"265 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"10,2 s", "1000 m DA":"31,8 s", "Vitesse max":"180 km/h", "Consommation":"4,8 L/100 km"},
+    equip:["Écran 10,25\"","Bluelink","ACC","Jantes 17\"","Sièges chauffants"],
+    cote:[[2021,37900],[2022,36763],[2023,33352],[2024,28481],[2025,27400],[2026,25482]],
+    annonces:[{titre:"Kia Niro 1.6 Hybride 141 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"27,400 €".replace(","," "), etat:"Occasion"}] },
+  { id:"fiesta", marque:"Ford", modele:"Fiesta", generation:"Fiesta VIII (2022+)", version:"1.0 EcoBoost 125 ST-Line", carrosserie:"Citadine", carburant:"Essence",
+    annee:2022, prixNeuf:24900, coteActuelle:16200,
+    specs:{Moteur:"1.0 EcoBoost 125", Puissance:"125 ch", Couple:"210 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,3 s", "1000 m DA":"30,2 s", "Vitesse max":"199 km/h", "Consommation":"5,6 L/100 km"},
+    equip:["SYNC 3 8\"","Clim auto","ACC","Jantes 17\"","CarPlay"],
+    cote:[[2021,24900],[2022,24153],[2023,21912],[2024,17811],[2025,16200],[2026,15066]],
+    annonces:[{titre:"Ford Fiesta 1.0 EcoBoost 125 ST-Line — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"16,200 €".replace(","," "), etat:"Occasion"}] },
+  { id:"focus", marque:"Ford", modele:"Focus", generation:"Focus IV Phase 2 (2022+)", version:"1.0 EcoBoost 125", carrosserie:"Berline", carburant:"Essence",
+    annee:2022, prixNeuf:30900, coteActuelle:20500,
+    specs:{Moteur:"1.0 EcoBoost 125", Puissance:"125 ch", Couple:"210 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,6 s", "1000 m DA":"30,8 s", "Vitesse max":"201 km/h", "Consommation":"5,5 L/100 km"},
+    equip:["SYNC 4 13,2\"","Clim auto","ACC","Jantes 17\"","CarPlay"],
+    cote:[[2021,30900],[2022,29973],[2023,27192],[2024,22301],[2025,20500],[2026,19065]],
+    annonces:[{titre:"Ford Focus 1.0 EcoBoost 125 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"20,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"puma", marque:"Ford", modele:"Puma", generation:"Puma (2019+)", version:"1.0 EcoBoost 125 ST-Line", carrosserie:"SUV", carburant:"Essence",
+    annee:2022, prixNeuf:29900, coteActuelle:20900,
+    specs:{Moteur:"1.0 EcoBoost 125", Puissance:"125 ch", Couple:"210 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,8 s", "1000 m DA":"31,2 s", "Vitesse max":"190 km/h", "Consommation":"5,7 L/100 km"},
+    equip:["SYNC 3","Clim auto","ACC","Jantes 18\"","Hayon élec"],
+    cote:[[2021,29900],[2022,29003],[2023,26312],[2024,22111],[2025,20900],[2026,19437]],
+    annonces:[{titre:"Ford Puma 1.0 EcoBoost 125 ST-Line — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"20,900 €".replace(","," "), etat:"Occasion"}] },
+  { id:"kuga", marque:"Ford", modele:"Kuga", generation:"Kuga III Phase 2 (2024+)", version:"2.5 Hybride 225", carrosserie:"SUV", carburant:"Hybride",
+    annee:2024, prixNeuf:43900, coteActuelle:31500,
+    specs:{Moteur:"2.5 hybride 225", Puissance:"225 ch", Couple:"—", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"7,8 s", "1000 m DA":"28,0 s", "Vitesse max":"180 km/h", "Consommation":"5,4 L/100 km"},
+    equip:["SYNC 4","Clim 3 zones","ACC","Jantes 19\"","Hayon élec"],
+    cote:[[2021,43900],[2022,42583],[2023,38632],[2024,32871],[2025,31500],[2026,29295]],
+    annonces:[{titre:"Ford Kuga 2.5 Hybride 225 — 2024", annee:2024, km:"35 000 km", lieu:"France", prix:"31,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"c3", marque:"Citroën", modele:"C3", generation:"C3 III (2024+)", version:"1.2 PureTech 83", carrosserie:"Citadine", carburant:"Essence",
+    annee:2024, prixNeuf:17900, coteActuelle:13500,
+    specs:{Moteur:"1.2 PureTech 83", Puissance:"83 ch", Couple:"160 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"12,5 s", "1000 m DA":"36,5 s", "Vitesse max":"175 km/h", "Consommation":"5,4 L/100 km"},
+    equip:["Écran 10\"","Clim auto","Jantes 16\"","CarPlay"],
+    cote:[[2021,17900],[2022,17363],[2023,15752],[2024,13731],[2025,13500],[2026,12555]],
+    annonces:[{titre:"Citroën C3 1.2 PureTech 83 — 2024", annee:2024, km:"35 000 km", lieu:"France", prix:"13,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"c4", marque:"Citroën", modele:"C4", generation:"C4 III (2020+)", version:"1.2 PureTech 130 EAT8", carrosserie:"SUV", carburant:"Essence",
+    annee:2022, prixNeuf:31900, coteActuelle:21800,
+    specs:{Moteur:"1.2 PureTech 130", Puissance:"130 ch", Couple:"230 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,3 s", "1000 m DA":"30,0 s", "Vitesse max":"200 km/h", "Consommation":"5,7 L/100 km"},
+    equip:["Écran 10\"","Suspensions Hydractive","ACC","Jantes 18\"","Hayon élec"],
+    cote:[[2021,31900],[2022,30943],[2023,28072],[2024,23341],[2025,21800],[2026,20274]],
+    annonces:[{titre:"Citroën C4 1.2 PureTech 130 EAT8 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"21,800 €".replace(","," "), etat:"Occasion"}] },
+  { id:"c5aircross", marque:"Citroën", modele:"C5 Aircross", generation:"C5 Aircross Phase 2 (2024+)", version:"1.5 BlueHDi 130", carrosserie:"SUV", carburant:"Diesel",
+    annee:2024, prixNeuf:38900, coteActuelle:27400,
+    specs:{Moteur:"1.5 BlueHDi 130", Puissance:"130 ch", Couple:"300 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"10,2 s", "1000 m DA":"32,5 s", "Vitesse max":"190 km/h", "Consommation":"4,8 L/100 km"},
+    equip:["Écran 10\"","Suspensions Hydractive","ACC","Jantes 19\"","Hayon élec"],
+    cote:[[2021,38900],[2022,37733],[2023,34232],[2024,28871],[2025,27400],[2026,25482]],
+    annonces:[{titre:"Citroën C5 Aircross 1.5 BlueHDi 130 — 2024", annee:2024, km:"35 000 km", lieu:"France", prix:"27,400 €".replace(","," "), etat:"Occasion"}] },
+  { id:"sandero", marque:"Dacia", modele:"Sandero", generation:"Sandero III (2020+)", version:"1.0 TCe 90 ECO-G", carrosserie:"Citadine", carburant:"Essence",
+    annee:2022, prixNeuf:15900, coteActuelle:11200,
+    specs:{Moteur:"1.0 TCe 90", Puissance:"90 ch", Couple:"160 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"12,0 s", "1000 m DA":"35,0 s", "Vitesse max":"180 km/h", "Consommation":"5,3 L/100 km"},
+    equip:["Écran 8\"","Clim man","Régulateur","Jantes 16\""],
+    cote:[[2021,15900],[2022,15423],[2023,13992],[2024,11801],[2025,11200],[2026,10416]],
+    annonces:[{titre:"Dacia Sandero 1.0 TCe 90 ECO-G — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"11,200 €".replace(","," "), etat:"Occasion"}] },
+  { id:"duster", marque:"Dacia", modele:"Duster", generation:"Duster II Phase 2 (2024+)", version:"1.2 TCe 130 4x4", carrosserie:"SUV", carburant:"Essence",
+    annee:2024, prixNeuf:24900, coteActuelle:18500,
+    specs:{Moteur:"1.2 TCe 130", Puissance:"130 ch", Couple:"240 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,8 s", "1000 m DA":"31,0 s", "Vitesse max":"180 km/h", "Consommation":"6,2 L/100 km"},
+    equip:["Écran 10\"","4x4","Caméra 360°","Jantes 17\"","Hayon élec"],
+    cote:[[2021,24900],[2022,24153],[2023,21912],[2024,18961],[2025,18500],[2026,17205]],
+    annonces:[{titre:"Dacia Duster 1.2 TCe 130 4x4 — 2024", annee:2024, km:"35 000 km", lieu:"France", prix:"18,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"ibiza", marque:"SEAT", modele:"Ibiza", generation:"Ibiza V (2021+)", version:"1.0 TSI 110 FR", carrosserie:"Citadine", carburant:"Essence",
+    annee:2022, prixNeuf:24500, coteActuelle:16800,
+    specs:{Moteur:"1.0 TSI 110", Puissance:"110 ch", Couple:"200 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,8 s", "1000 m DA":"31,0 s", "Vitesse max":"195 km/h", "Consommation":"5,4 L/100 km"},
+    equip:["Digital Cockpit","Écran 9,2\"","ACC","Jantes 17\"","CarPlay"],
+    cote:[[2021,24500],[2022,23765],[2023,21560],[2024,17955],[2025,16800],[2026,15624]],
+    annonces:[{titre:"SEAT Ibiza 1.0 TSI 110 FR — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"16,800 €".replace(","," "), etat:"Occasion"}] },
+  { id:"leon", marque:"SEAT", modele:"Leon", generation:"Leon IV Phase 2 (2024+)", version:"1.5 eTSI 150 FR", carrosserie:"Break", carburant:"Hybride",
+    annee:2024, prixNeuf:36900, coteActuelle:25900,
+    specs:{Moteur:"1.5 eTSI 150", Puissance:"150 ch", Couple:"320 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,8 s", "1000 m DA":"29,5 s", "Vitesse max":"210 km/h", "Consommation":"4,6 L/100 km"},
+    equip:["Digital Cockpit","Clim 3 zones","ACC","Jantes 18\"","Hayon élec"],
+    cote:[[2021,36900],[2022,35793],[2023,32472],[2024,27341],[2025,25900],[2026,24087]],
+    annonces:[{titre:"SEAT Leon 1.5 eTSI 150 FR — 2024", annee:2024, km:"35 000 km", lieu:"France", prix:"25,900 €".replace(","," "), etat:"Occasion"}] },
+  { id:"astra", marque:"Opel", modele:"Astra", generation:"Astra L (2022+)", version:"1.2 Turbo 130 GS", carrosserie:"Compacte", carburant:"Essence",
+    annee:2022, prixNeuf:31900, coteActuelle:21500,
+    specs:{Moteur:"1.2 Turbo 130", Puissance:"130 ch", Couple:"230 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,2 s", "1000 m DA":"30,0 s", "Vitesse max":"210 km/h", "Consommation":"5,8 L/100 km"},
+    equip:["Virtual Cockpit","Écran 10\"","ACC","Jantes 17\"","IntelliLux"],
+    cote:[[2021,31900],[2022,30943],[2023,28072],[2024,23191],[2025,21500],[2026,19995]],
+    annonces:[{titre:"Opel Astra 1.2 Turbo 130 GS — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"21,500 €".replace(","," "), etat:"Occasion"}] },
+  { id:"mokka", marque:"Opel", modele:"Mokka", generation:"Mokka B (2020+)", version:"1.2 Turbo 130", carrosserie:"SUV", carburant:"Essence",
+    annee:2022, prixNeuf:31500, coteActuelle:21200,
+    specs:{Moteur:"1.2 Turbo 130", Puissance:"130 ch", Couple:"230 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,6 s", "1000 m DA":"30,6 s", "Vitesse max":"200 km/h", "Consommation":"5,9 L/100 km"},
+    equip:["Virtual Cockpit","Écran 10\"","ACC","Jantes 18\"","Hayon élec"],
+    cote:[[2021,31500],[2022,30555],[2023,27720],[2024,22885],[2025,21200],[2026,19716]],
+    annonces:[{titre:"Opel Mokka 1.2 Turbo 130 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"21,200 €".replace(","," "), etat:"Occasion"}] },
+  { id:"mazda3", marque:"Mazda", modele:"Mazda 3", generation:"Mazda 3 IV (2019+)", version:"2.0 e-Skyactiv 186", carrosserie:"Berline", carburant:"Essence",
+    annee:2022, prixNeuf:33900, coteActuelle:24100,
+    specs:{Moteur:"2.0 e-Skyactiv 186", Puissance:"186 ch", Couple:"240 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,5 s", "1000 m DA":"28,8 s", "Vitesse max":"215 km/h", "Consommation":"6,3 L/100 km"},
+    equip:["Écran 10,25\"","Bose","Clim auto","ACC","Jantes 18\""],
+    cote:[[2021,33900],[2022,32883],[2023,29832],[2024,25271],[2025,24100],[2026,22413]],
+    annonces:[{titre:"Mazda Mazda 3 2.0 e-Skyactiv 186 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"24,100 €".replace(","," "), etat:"Occasion"}] },
+  { id:"cx5", marque:"Mazda", modele:"CX-5", generation:"CX-5 II Phase 2 (2022+)", version:"2.5 194 4x4", carrosserie:"SUV", carburant:"Essence",
+    annee:2022, prixNeuf:42900, coteActuelle:30900,
+    specs:{Moteur:"2.5 194", Puissance:"194 ch", Couple:"255 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,0 s", "1000 m DA":"29,5 s", "Vitesse max":"200 km/h", "Consommation":"7,3 L/100 km"},
+    equip:["Écran 10,25\"","Bose","4x4","ACC","Jantes 19\""],
+    cote:[[2021,42900],[2022,41613],[2023,37752],[2024,32181],[2025,30900],[2026,28737]],
+    annonces:[{titre:"Mazda CX-5 2.5 194 4x4 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"30,900 €".replace(","," "), etat:"Occasion"}] },
+  { id:"qashqai", marque:"Nissan", modele:"Qashqai", generation:"Qashqai III (2021+)", version:"1.3 DIG-T 140", carrosserie:"SUV", carburant:"Essence",
+    annee:2022, prixNeuf:35900, coteActuelle:25100,
+    specs:{Moteur:"1.3 DIG-T 140", Puissance:"140 ch", Couple:"240 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"9,5 s", "1000 m DA":"30,4 s", "Vitesse max":"195 km/h", "Consommation":"6,3 L/100 km"},
+    equip:["Écran 12,3\"","ProPILOT","Clim auto","Jantes 19\"","Caméra 360°"],
+    cote:[[2021,35900],[2022,34823],[2023,31592],[2024,26551],[2025,25100],[2026,23343]],
+    annonces:[{titre:"Nissan Qashqai 1.3 DIG-T 140 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"25,100 €".replace(","," "), etat:"Occasion"}] },
+  { id:"juke", marque:"Nissan", modele:"Juke", generation:"Juke II (2019+)", version:"1.0 DIG-T 114", carrosserie:"SUV", carburant:"Essence",
+    annee:2022, prixNeuf:27900, coteActuelle:19300,
+    specs:{Moteur:"1.0 DIG-T 114", Puissance:"114 ch", Couple:"200 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"10,4 s", "1000 m DA":"32,5 s", "Vitesse max":"190 km/h", "Consommation":"6,0 L/100 km"},
+    equip:["Écran 7\"","Clim auto","Jantes 17\"","CarPlay"],
+    cote:[[2021,27900],[2022,27063],[2023,24552],[2024,20531],[2025,19300],[2026,17949]],
+    annonces:[{titre:"Nissan Juke 1.0 DIG-T 114 — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"19,300 €".replace(","," "), etat:"Occasion"}] },
+  { id:"xc40", marque:"Volvo", modele:"XC40", generation:"XC40 II (2022+)", version:"B4 190 ch", carrosserie:"SUV", carburant:"Essence",
+    annee:2022, prixNeuf:47900, coteActuelle:33800,
+    specs:{Moteur:"2.0 B4 190", Puissance:"190 ch", Couple:"350 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,5 s", "1000 m DA":"29,0 s", "Vitesse max":"180 km/h", "Consommation":"7,0 L/100 km"},
+    equip:["Écran 9\" Google","Clim 2 zones","ACC","Jantes 19\"","Caméra 360°"],
+    cote:[[2021,47900],[2022,46463],[2023,42152],[2024,35581],[2025,33800],[2026,31434]],
+    annonces:[{titre:"Volvo XC40 B4 190 ch — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"33,800 €".replace(","," "), etat:"Occasion"}] },
+  { id:"xc60", marque:"Volvo", modele:"XC60", generation:"XC60 II Phase 2 (2021+)", version:"B4 197 ch", carrosserie:"SUV", carburant:"Hybride",
+    annee:2022, prixNeuf:58900, coteActuelle:41500,
+    specs:{Moteur:"2.0 B4 hybride", Puissance:"197 ch", Couple:"350 Nm", Boîte:"Automatique", Poids:"—", Coffre:"—", Places:"5"},
+    perf:{"0 à 100 km/h":"8,7 s", "1000 m DA":"29,3 s", "Vitesse max":"180 km/h", "Consommation":"5,5 L/100 km"},
+    equip:["Écran 9\" Google","Clim 4 zones","ACC","Jantes 19\"","Hayon élec"],
+    cote:[[2021,58900],[2022,57133],[2023,51832],[2024,43721],[2025,41500],[2026,38595]],
+    annonces:[{titre:"Volvo XC60 B4 197 ch — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"41,500 €".replace(","," "), etat:"Occasion"}] },
+];
+
+const list = document.getElementById('carList');
+let current = null;
+let cmp = [];
+
+const CUSTOM_KEY = 'automonitor_custom_v1';
+function loadCustom(){ try { return JSON.parse(localStorage.getItem(CUSTOM_KEY)) || []; } catch(e){ return []; } }
+function saveCustom(arr){ localStorage.setItem(CUSTOM_KEY, JSON.stringify(arr)); }
+function allCars(){ return CARS.concat(loadCustom()); }
+
+const COTE_MAJ = '2026-12-01'; // date de dernière mise à jour du catalogue de cotes
+const OVERRIDE_KEY = 'automonitor_overrides_v1';
+function loadOverrides(){ try { return JSON.parse(localStorage.getItem(OVERRIDE_KEY)) || {}; } catch(e){ return {}; } }
+function saveOverrides(o){ localStorage.setItem(OVERRIDE_KEY, JSON.stringify(o)); }
+function applyOverride(c){
+  const o = loadOverrides()[c.id];
+  if (o){ c.coteActuelle = o.coteActuelle; c.coteUpdated = o.coteUpdated;
+    const yr = new Date().getFullYear();
+    c.cote = c.cote.map(p => p[0] === yr ? [yr, o.coteActuelle] : p);
+  }
+}
+function fmtDate(iso){ const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function nextMonth(iso){ const d = new Date(iso + 'T00:00:00'); d.setMonth(d.getMonth()+1); return d.toISOString().slice(0,10); }
+function updateMajInfo(){
+  const el = document.getElementById('d-maj');
+  if (!current){ el.textContent = ''; return; }
+  const maj = current.coteUpdated || (current.custom ? null : COTE_MAJ);
+  el.innerHTML = maj
+    ? `🗓 Dernière mise à jour de la cote : <b style="color:var(--txt)">${fmtDate(maj)}</b> · prochaine mise à jour prévue : <b style="color:var(--txt)">${fmtDate(nextMonth(maj))}</b>`
+    : `🗓 Véhicule de votre liste — cote saisie à l'ajout (mise à jour manuelle via le bouton ci-dessous).`;
+}
+function estimateCote(c){
+  const now = new Date().getFullYear();
+  const n = Math.max(1, now - (parseInt(c.annee) || now));
+  let dep = 0.08;
+  if (c.prixNeuf > 0 && c.coteActuelle > 0 && c.coteActuelle < c.prixNeuf)
+    dep = 1 - Math.pow(c.coteActuelle / c.prixNeuf, 1 / n);
+  const pts = [];
+  for (let i = 5; i >= 0; i--){
+    const yr = now - i;
+    const yearsSince = Math.max(0, yr - (parseInt(c.annee) || now));
+    pts.push([yr, Math.round(i === 0 ? c.coteActuelle : c.prixNeuf * Math.pow(1 - dep, yearsSince))]);
+  }
+  return pts;
+}
+
+function fmt(n){ return n.toLocaleString('fr-FR'); }
+
+function renderList(){
+  const q = document.getElementById('q').value.toLowerCase();
+  const fc = document.getElementById('f-carburant').value;
+  const fb = document.getElementById('f-carrosserie').value;
+  list.innerHTML = '';
+  allCars().filter(c =>
+    (!q || (c.marque+' '+c.modele+' '+c.version).toLowerCase().includes(q)) &&
+    (!fc || c.carburant === fc) &&
+    (!fb || c.carrosserie === fb)
+  ).forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'car-item' + (current && current.id === c.id ? ' active' : '');
+    div.innerHTML = `<div class="name">${c.marque} ${c.modele}${c.custom ? ' <span class="tag-perso">MA LISTE</span>' : ''}</div>
+      <div class="sub">${c.version} · ${c.carburant} · ${c.carrosserie}</div>
+      <div class="price">Cote actuelle : ${fmt(c.coteActuelle)} €</div>`;
+    div.onclick = () => select(c.id);
+    const b = document.createElement('button');
+    b.className = 'btn-cmp' + (cmp.includes(c.id) ? ' on' : '');
+    b.textContent = '⚖'; b.title = 'Ajouter à la comparaison (2 max)';
+    b.onclick = (e) => { e.stopPropagation(); toggleCmp(c.id); };
+    div.appendChild(b);
+    list.appendChild(div);
+  });
+  if(!list.children.length) list.innerHTML = '<div style="color:var(--muted)">Aucun véhicule ne correspond.</div>';
+  document.getElementById('ma-liste-count').textContent = `Ma liste : ${loadCustom().length}/20`;
+}
+
+function select(id){
+  current = allCars().find(c => c.id === id);
+  if (!current.cote) current.cote = estimateCote(current);
+  applyOverride(current);
+  document.getElementById('d-name').innerHTML = `${current.marque} ${current.modele} — ${current.version || ''}${current.custom ? '<span class="tag-perso">MA LISTE</span>' : ''}${current.fromWeb ? '<span class="tag-perso" style="background:#173a2b;color:var(--good)">EN LIGNE</span>' : ''}`;
+  document.getElementById('d-sub').innerHTML = `${current.annee || '—'} · ${current.carburant} · ${current.carrosserie} ` +
+    (current.custom ? `· <button class="btn-del" id="btn-del">🗑 Retirer de ma liste</button>` : '');
+  if (current.custom) document.getElementById('btn-del').onclick = () => {
+    saveCustom(loadCustom().filter(c => c.id !== current.id)); current = null; renderList();
+  };
+  const specs = document.getElementById('d-specs');
+  specs.innerHTML = Object.entries(current.specs).map(([k,v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('');
+  const perf = document.getElementById('d-perf');
+  perf.innerHTML = Object.entries(current.perf).map(([k,v]) => `<div class="tile"><b>${v}</b><small>${k}</small></div>`).join('');
+  document.getElementById('d-equip').innerHTML = (current.equip && current.equip.length)
+    ? current.equip.map(e => `<span class="chip equip-ok">✓ ${e}</span>`).join('')
+    : '<span style="color:var(--muted)">Aucun équipement renseigné pour ce véhicule perso.</span>';
+  drawChart(current);
+  const annonces = document.getElementById('d-annonces');
+  if (current.annonces && current.annonces.length){
+    annonces.innerHTML = current.annonces.map(a => `
+      <div class="annonce">
+        <div><div class="a-title">${a.titre}<span class="badge ${a.etat==='Neuve'?'b-new':'b-used'}">${a.etat}</span></div>
+        <div class="a-meta">${a.annee} · ${a.km} · ${a.lieu}</div></div>
+        <div class="a-price">${a.prix}</div>
+      </div>`).join('');
+  } else {
+    const q = encodeURIComponent(`${current.marque} ${current.modele}`);
+    annonces.innerHTML = `
+      <div class="annonce">
+        <div><div class="a-title">Annonces en ligne pour ${current.marque} ${current.modele}</div>
+        <div class="a-meta">Recherche externe sur Leboncoin — véhicules perso non indexés localement</div></div>
+        <a class="a-price" style="text-decoration:none" href="https://www.leboncoin.fr/recherche/?text=${q}" target="_blank" rel="noopener">Voir les annonces →</a>
+      </div>`;
+  }
+  updateMajInfo();
+  document.getElementById('btn-maj').classList.remove('hidden');
+  renderList();
+}
+
+document.getElementById('btn-maj').onclick = () => document.getElementById('maj-edit').classList.toggle('hidden');
+document.getElementById('maj-save').onclick = () => {
+  if (!current) return;
+  const v = parseInt(document.getElementById('maj-val').value);
+  if (!v) return;
+  const today = new Date().toISOString().slice(0,10);
+  const yr = new Date().getFullYear();
+  current.coteActuelle = v; current.coteUpdated = today;
+  current.cote = current.cote.map(p => p[0] === yr ? [yr, v] : p);
+  if (current.custom){
+    saveCustom(loadCustom().map(c => c.id === current.id ? Object.assign(c, {coteActuelle:v, coteUpdated:today, cote:current.cote}) : c));
+  } else {
+    const o = loadOverrides(); o[current.id] = {coteActuelle:v, coteUpdated:today}; saveOverrides(o);
+  }
+  document.getElementById('maj-edit').classList.add('hidden');
+  document.getElementById('maj-val').value = '';
+  drawChart(current); updateMajInfo(); renderList();
+};
+
+function toggleCmp(id){
+  if (cmp.includes(id)) cmp = cmp.filter(x => x !== id);
+  else { cmp.push(id); if (cmp.length > 2) cmp.shift(); }
+  renderList(); renderCmp();
+}
+function renderCmp(){
+  const card = document.getElementById('cmp-card');
+  if (cmp.length < 2){ card.classList.add('hidden'); return; }
+  const a = allCars().find(c => c.id === cmp[0]);
+  const b = allCars().find(c => c.id === cmp[1]);
+  if (!a || !b){ card.classList.add('hidden'); return; }
+  if (!a.cote) a.cote = estimateCote(a); applyOverride(a);
+  if (!b.cote) b.cote = estimateCote(b); applyOverride(b);
+  card.classList.remove('hidden');
+  document.getElementById('cmp-title').textContent = `⚖️ ${a.marque} ${a.modele}  vs  ${b.marque} ${b.modele}`;
+  document.getElementById('cmp-legend').innerHTML =
+    `<span><span class="dot" style="background:#4f8cff"></span>${a.marque} ${a.modele}</span>
+     <span><span class="dot" style="background:#ffb454"></span>${b.marque} ${b.modele}</span>`;
+  drawCompare(a, b);
+  const keys = [...new Set([...Object.keys(a.specs||{}), ...Object.keys(b.specs||{})])];
+  const pkeys = [...new Set([...Object.keys(a.perf||{}), ...Object.keys(b.perf||{})])];
+  const row = (k, va, vb) => `<tr><td>${k}</td><td class="${va!==vb?'diff':''}">${va ?? '—'}</td><td class="${va!==vb?'diff':''}">${vb ?? '—'}</td></tr>`;
+  let html = `<tr><th style="text-align:left;padding:7px 10px;color:var(--muted)"></th><th style="text-align:left;padding:7px 10px;color:#4f8cff">${a.marque} ${a.modele}</th><th style="text-align:left;padding:7px 10px;color:#ffb454">${b.marque} ${b.modele}</th></tr>`;
+  html += `<tr><td colspan="3" style="color:var(--muted);font-size:.8rem">CARACTÉRISTIQUES</td></tr>` + keys.map(k => row(k, a.specs?.[k], b.specs?.[k])).join('');
+  html += `<tr><td colspan="3" style="color:var(--muted);font-size:.8rem">PERFORMANCES</td></tr>` + pkeys.map(k => row(k, a.perf?.[k], b.perf?.[k])).join('');
+  document.getElementById('cmp-table').innerHTML = html;
+}
+function drawCompare(a, b){
+  const svg = document.getElementById('cmp-chart');
+  const data = [a.cote, b.cote];
+  const W = 640, H = 240, padL = 56, padR = 16, padT = 18, padB = 30;
+  const allV = data.flatMap(d => d.map(p => p[1]));
+  const allY = data.flatMap(d => d.map(p => p[0]));
+  const min = Math.min(...allV) * 0.9, max = Math.max(...allV) * 1.05;
+  const ymin = Math.min(...allY), ymax = Math.max(...allY);
+  const x = yr => padL + (W - padL - padR) * (yr - ymin) / Math.max(1, ymax - ymin);
+  const y = v => padT + (H - padT - padB) * (1 - (v - min) / (max - min));
+  let grid = '';
+  for (let g = 0; g <= 4; g++){
+    const gv = min + (max - min) * g / 4;
+    grid += `<line x1="${padL}" y1="${y(gv)}" x2="${W-padR}" y2="${y(gv)}" stroke="#2a3550" stroke-width="1"/>
+      <text x="${padL-8}" y="${y(gv)+4}" fill="#93a0b8" font-size="11" text-anchor="end">${Math.round(gv/1000)}k€</text>`;
+  }
+  const labels = [];
+  for (let yr = ymin; yr <= ymax; yr++) labels.push(`<text x="${x(yr)}" y="${H-8}" fill="#93a0b8" font-size="11" text-anchor="middle">${yr}</text>`);
+  const series = (d, color) => `<polyline points="${d.map(p => `${x(p[0])},${y(p[1])}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5"/>` +
+    d.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4" fill="${color}"/>`).join('');
+  svg.innerHTML = grid + labels.join('') + series(a.cote, '#4f8cff') + series(b.cote, '#ffb454');
+}
+
+// --- Sélecteur guidé Marque → Modèle → Carburant → Génération (données en ligne via l'API publique NHTSA) ---
+(function initPicker(){
+  const sM = document.getElementById('sel-marque'), sMo = document.getElementById('sel-modele'),
+        sC = document.getElementById('sel-carb'), sG = document.getElementById('sel-gen');
+  const fill = (sel, values, label) => { sel.innerHTML = `<option value="">${label}</option>` + values.map(v => `<option value="${v}">${v}</option>`).join(''); sel.disabled = values.length === 0; };
+  const uniq = arr => [...new Set(arr)];
+  const enc = encodeURIComponent;
+  const api = url => fetch(url).then(r => r.json());
+  const CARBURANTS = ['Essence','Diesel','Hybride','Hybride rechargeable','Électrique','GPL'];
+  const annees = []; for (let y = new Date().getFullYear(); y >= 2015; y--) annees.push(String(y));
+
+  // 1. Marques : base en ligne NHTSA, repli sur le catalogue local si hors connexion
+  sM.innerHTML = '<option value="">Chargement des marques en ligne…</option>'; sM.disabled = true;
+  api('https://vpic.nhtsa.dot.gov/api/vehicles/GetAllMakes?format=json')
+    .then(d => fill(sM, uniq((d.Results||[]).map(m => m.MakeName).filter(Boolean)).sort((a,b)=>a.localeCompare(b)), '1. Marque…'))
+    .catch(() => { fill(sM, uniq(CARS.map(c => c.marque)), '1. Marque… (mode hors ligne)'); });
+
+  sM.onchange = () => {
+    sMo.innerHTML = '<option value="">Chargement des modèles…</option>'; sMo.disabled = false;
+    fill(sC, [], '3. Carburant…'); fill(sG, [], '4. Génération (année)…');
+    api(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMake/${enc(sM.value)}?format=json`)
+      .then(d => fill(sMo, uniq((d.Results||[]).map(m => m.ModelName).filter(Boolean)).sort((a,b)=>a.localeCompare(b)), '2. Modèle…'))
+      .catch(() => fill(sMo, uniq(CARS.filter(c => c.marque === sM.value).map(c => c.modele)), '2. Modèle… (hors ligne)'));
+  };
+
+  sMo.onchange = () => { fill(sC, CARBURANTS, '3. Carburant…'); fill(sG, [], '4. Génération (année)…'); };
+
+  sC.onchange = () => { fill(sG, annees, '4. Génération (année)…'); };
+
+  sG.onchange = () => {
+    if (!sG.value) return;
+    const year = parseInt(sG.value);
+    const local = CARS.find(c => c.marque.toLowerCase() === sM.value.toLowerCase() && c.modele.toLowerCase() === sMo.value.toLowerCase());
+    sG.innerHTML = '<option value="">Récupération des données en ligne…</option>';
+    api(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear?make=${enc(sM.value)}&model=${enc(sMo.value)}&year=${year}&format=json`)
+      .then(d => {
+        const results = d.Results || [];
+        const get = name => { const it = results.find(r => r.Variable === name && r.Value); return it ? it.Value : null; };
+        let entry;
+        if (local){
+          entry = JSON.parse(JSON.stringify(local));
+          entry.generation = `${local.modele} ${year} (fiche catalogue)`;
+        } else {
+          entry = {
+            marque: sM.value, modele: sMo.value, generation: `${sMo.value} ${year} (données en ligne NHTSA)`,
+            version: `Année ${year} — ${sC.value}`, carrosserie: get('Body Class') || '—', carburant: sC.value,
+            annee: year, prixNeuf: 0, coteActuelle: 0, fromWeb: true,
+            specs: { Moteur: get('Engine Configuration') || '—', Cylindrée: get('Displacement (L)') ? get('Displacement (L)') + ' L' : '—',
+                     Puissance: get('Engine Horsepower') ? get('Engine Horsepower') + ' ch' : '—', Couple: '—',
+                     Boîte: get('Transmission Style') || '—', Transmission: get('Drive Type') || '—', Carrosserie: get('Body Class') || '—' },
+            perf: { "0 à 100 km/h": '—', "1000 m DA": '—', "Vitesse max": '—', "Consommation": get('Combined MPG') ? get('Combined MPG') + ' MPG' : '—' },
+            equip: []
+          };
+        }
+        entry.id = 'web-' + sM.value + '-' + sMo.value + '-' + year;
+        entry.custom = true; entry.fromWeb = true; entry.coteUpdated = COTE_MAJ;
+        const arr = loadCustom();
+        if (arr.length >= 20 && !arr.some(c => c.id === entry.id)){
+          alert('Votre liste est pleine (20 véhicules max). Retirez un véhicule de "MA LISTE" pour en ajouter un autre.');
+        } else if (!arr.some(c => c.id === entry.id)){
+          arr.push(entry); saveCustom(arr);
+        }
+        sM.value = ''; fill(sMo, [], '2. Modèle…'); fill(sC, [], '3. Carburant…'); fill(sG, [], '4. Génération (année)…');
+        renderList(); select(entry.id);
+      })
+      .catch(() => {
+        if (local){
+          const entry = JSON.parse(JSON.stringify(local));
+          entry.id = 'web-' + local.id; entry.custom = true; entry.coteUpdated = COTE_MAJ;
+          const arr = loadCustom();
+          if (!arr.some(c => c.id === entry.id) && arr.length < 20){ arr.push(entry); saveCustom(arr); }
+          renderList(); select(entry.id);
+        } else {
+          alert('Modèle introuvable en ligne pour cette année. Choisissez une autre année ou utilisez le formulaire manuel.');
+          fill(sG, annees, '4. Génération (année)…');
+        }
+      });
+  };
+})();
+
+document.getElementById('btn-add').onclick = () => document.getElementById('add-form').classList.toggle('hidden');
+document.getElementById('btn-cancel').onclick = () => document.getElementById('add-form').classList.add('hidden');
+document.getElementById('add-form').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const marque = document.getElementById('f-marque').value.trim();
+  const modele = document.getElementById('f-modele').value.trim();
+  if (!marque || !modele) return;
+  // La cote est fournie par l'appli : catalogue si le véhicule y figure, sinon estimation depuis le prix neuf.
+  const prixNeuf = parseInt(document.getElementById('f-prixNeuf').value) || 0;
+  const match = CARS.find(c => c.marque.toLowerCase() === marque.toLowerCase() && c.modele.toLowerCase() === modele.toLowerCase());
+  if (match){
+    const newId = 'cat-' + match.id;
+    const arr = loadCustom();
+    if (!arr.some(c => c.id === newId)){
+      const copy = JSON.parse(JSON.stringify(match));
+      copy.id = newId; copy.custom = true; copy.fromCatalog = true; copy.coteUpdated = COTE_MAJ;
+      arr.push(copy); saveCustom(arr);
+    }
+    ev.target.reset(); document.getElementById('add-form').classList.add('hidden');
+    renderList(); select(newId);
+    return;
+  }
+  const cote = prixNeuf > 0 ? Math.round(prixNeuf * 0.65) : 0; // estimation si hors catalogue
+  const c = {
+    id: 'c' + Date.now(), custom: true, marque, modele,
+    version: document.getElementById('f-version').value.trim(),
+    carrosserie: document.getElementById('f-carrosserie2').value,
+    carburant: document.getElementById('f-carburant2').value,
+    annee: parseInt(document.getElementById('f-annee').value) || new Date().getFullYear(),
+    prixNeuf: parseInt(document.getElementById('f-prixNeuf').value) || cote,
+    coteActuelle: cote,
+    specs: { Finition: document.getElementById('f-version').value.trim() || '—', Puissance: document.getElementById('f-puissance').value.trim() || '—' },
+    perf: { "0 à 100 km/h": document.getElementById('f-zero').value.trim() || '—', "1000 m DA": document.getElementById('f-da').value.trim() || '—' },
+    equip: []
+  };
+  const arr = loadCustom();
+  if (arr.length >= 20){ alert('Votre liste est pleine (20 véhicules max). Retirez un véhicule de "MA LISTE" pour en ajouter un autre.'); return; }
+  arr.push(c); saveCustom(arr);
+  ev.target.reset(); document.getElementById('add-form').classList.add('hidden');
+  renderList(); select(c.id);
+});
+
+function drawChart(c){
+  const svg = document.getElementById('chart');
+  const data = c.cote;
+  const W = 640, H = 240, padL = 56, padR = 16, padT = 18, padB = 30;
+  const years = data.map(d => d[0]);
+  const vals = data.map(d => d[1]);
+  const min = Math.min(...vals) * 0.9, max = Math.max(...vals) * 1.05 + (Math.max(...vals) === 0 ? 1 : 0);
+  const x = i => padL + (W - padL - padR) * i / (data.length - 1);
+  const y = v => padT + (H - padT - padB) * (1 - (v - min) / (max - min));
+  const pts = data.map((d,i) => `${x(i)},${y(d[1])}`).join(' ');
+  let grid = '';
+  for(let g = 0; g <= 4; g++){
+    const gv = min + (max - min) * g / 4;
+    grid += `<line x1="${padL}" y1="${y(gv)}" x2="${W-padR}" y2="${y(gv)}" stroke="#2a3550" stroke-width="1"/>
+      <text x="${padL-8}" y="${y(gv)+4}" fill="#93a0b8" font-size="11" text-anchor="end">${Math.round(gv/1000)}k€</text>`;
+  }
+  const labels = years.map((yr,i) => `<text x="${x(i)}" y="${H-8}" fill="#93a0b8" font-size="11" text-anchor="middle">${yr}</text>`).join('');
+  const dots = data.map((d,i) => `<circle cx="${x(i)}" cy="${y(d[1])}" r="4" fill="#4f8cff"/>`).join('');
+  const first = data[0][1], last = data[data.length-1][1];
+  if (!c.coteActuelle){ document.getElementById('d-trend').innerHTML = '<span style="color:var(--warn)">Cote non disponible en ligne pour ce modèle — retrouvez les annonces réelles ci-dessous (Leboncoin).</span>'; svg.innerHTML=''; return; }
+  const pct = first ? ((last - first) / first * 100) : 0;
+  const cls = pct < -1 ? 'down' : pct > 1 ? 'up' : 'flat';
+  const arrow = pct < -1 ? '▼' : pct > 1 ? '▲' : '►';
+  document.getElementById('d-trend').innerHTML =
+    `Variation sur 5 ans : <b class="${cls}">${arrow} ${pct.toFixed(1)} %</b> (${fmt(first)} € → ${fmt(last)} €) · Cote actuelle : <b>${fmt(c.coteActuelle)} €</b>${c.custom ? ' · <i style="color:var(--warn)">courbe estimée à partir du prix neuf</i>' : ''}`;
+  svg.innerHTML = grid + labels +
+    `<polyline points="${pts}" fill="none" stroke="#4f8cff" stroke-width="2.5"/>` + dots;
+}
+
+document.getElementById('q').addEventListener('input', renderList);
+document.getElementById('f-carburant').addEventListener('change', renderList);
+document.getElementById('f-carrosserie').addEventListener('change', renderList);
+
+renderList();
+</script>
+</body>
+</html>
