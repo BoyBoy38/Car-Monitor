@@ -61,6 +61,12 @@
   #add-form .btn-save{background:var(--good);color:#08281b;border:none;border-radius:8px;padding:9px;font-weight:700;cursor:pointer}
   #add-form .btn-cancel{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:9px;cursor:pointer}
   .tag-perso{font-size:.7rem;background:#3a2f17;color:var(--warn);border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+  .maj-info{margin-top:10px;font-size:.88rem;color:var(--muted)}
+  .maj-edit{margin-top:10px;display:flex;gap:8px}
+  .maj-edit input{flex:1}
+  .btn-maj{margin-top:10px;width:auto;background:var(--panel2);color:var(--txt);border:1px solid var(--accent);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:.88rem}
+  .btn-maj:hover{border-color:var(--good)}
+  #maj-save{background:var(--good);color:#08281b;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -115,6 +121,12 @@
       <h2>Cote — évolution sur 5 ans</h2>
       <div class="chart-wrap"><svg id="chart" width="100%" height="240" viewBox="0 0 640 240" preserveAspectRatio="none"></svg></div>
       <div class="trend" id="d-trend"></div>
+      <div class="maj-info" id="d-maj"></div>
+      <div class="maj-edit hidden" id="maj-edit">
+        <input type="number" id="maj-val" placeholder="Nouvelle cote (€)" min="0">
+        <button id="maj-save">Enregistrer</button>
+      </div>
+      <button class="btn-maj hidden" id="btn-maj">✏️ Mettre à jour la cote (mensuelle)</button>
     </div>
     <div class="card">
       <h2>Annonces correspondantes</h2>
@@ -238,6 +250,28 @@ const CUSTOM_KEY = 'automonitor_custom_v1';
 function loadCustom(){ try { return JSON.parse(localStorage.getItem(CUSTOM_KEY)) || []; } catch(e){ return []; } }
 function saveCustom(arr){ localStorage.setItem(CUSTOM_KEY, JSON.stringify(arr)); }
 function allCars(){ return CARS.concat(loadCustom()); }
+
+const COTE_MAJ = '2026-12-01'; // date de dernière mise à jour du catalogue de cotes
+const OVERRIDE_KEY = 'automonitor_overrides_v1';
+function loadOverrides(){ try { return JSON.parse(localStorage.getItem(OVERRIDE_KEY)) || {}; } catch(e){ return {}; } }
+function saveOverrides(o){ localStorage.setItem(OVERRIDE_KEY, JSON.stringify(o)); }
+function applyOverride(c){
+  const o = loadOverrides()[c.id];
+  if (o){ c.coteActuelle = o.coteActuelle; c.coteUpdated = o.coteUpdated;
+    const yr = new Date().getFullYear();
+    c.cote = c.cote.map(p => p[0] === yr ? [yr, o.coteActuelle] : p);
+  }
+}
+function fmtDate(iso){ const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function nextMonth(iso){ const d = new Date(iso + 'T00:00:00'); d.setMonth(d.getMonth()+1); return d.toISOString().slice(0,10); }
+function updateMajInfo(){
+  const el = document.getElementById('d-maj');
+  if (!current){ el.textContent = ''; return; }
+  const maj = current.coteUpdated || (current.custom ? null : COTE_MAJ);
+  el.innerHTML = maj
+    ? `🗓 Dernière mise à jour de la cote : <b style="color:var(--txt)">${fmtDate(maj)}</b> · prochaine mise à jour prévue : <b style="color:var(--txt)">${fmtDate(nextMonth(maj))}</b>`
+    : `🗓 Véhicule de votre liste — cote saisie à l'ajout (mise à jour manuelle via le bouton ci-dessous).`;
+}
 function estimateCote(c){
   const now = new Date().getFullYear();
   const n = Math.max(1, now - (parseInt(c.annee) || now));
@@ -279,6 +313,7 @@ function renderList(){
 function select(id){
   current = allCars().find(c => c.id === id);
   if (!current.cote) current.cote = estimateCote(current);
+  applyOverride(current);
   document.getElementById('d-name').innerHTML = `${current.marque} ${current.modele} — ${current.version || ''}${current.custom ? '<span class="tag-perso">MA LISTE</span>' : ''}`;
   document.getElementById('d-sub').innerHTML = `${current.annee || '—'} · ${current.carburant} · ${current.carrosserie} ` +
     (current.custom ? `· <button class="btn-del" id="btn-del">🗑 Retirer de ma liste</button>` : '');
@@ -310,8 +345,29 @@ function select(id){
         <a class="a-price" style="text-decoration:none" href="https://www.leboncoin.fr/recherche/?text=${q}" target="_blank" rel="noopener">Voir les annonces →</a>
       </div>`;
   }
+  updateMajInfo();
+  document.getElementById('btn-maj').classList.remove('hidden');
   renderList();
 }
+
+document.getElementById('btn-maj').onclick = () => document.getElementById('maj-edit').classList.toggle('hidden');
+document.getElementById('maj-save').onclick = () => {
+  if (!current) return;
+  const v = parseInt(document.getElementById('maj-val').value);
+  if (!v) return;
+  const today = new Date().toISOString().slice(0,10);
+  const yr = new Date().getFullYear();
+  current.coteActuelle = v; current.coteUpdated = today;
+  current.cote = current.cote.map(p => p[0] === yr ? [yr, v] : p);
+  if (current.custom){
+    saveCustom(loadCustom().map(c => c.id === current.id ? Object.assign(c, {coteActuelle:v, coteUpdated:today, cote:current.cote}) : c));
+  } else {
+    const o = loadOverrides(); o[current.id] = {coteActuelle:v, coteUpdated:today}; saveOverrides(o);
+  }
+  document.getElementById('maj-edit').classList.add('hidden');
+  document.getElementById('maj-val').value = '';
+  drawChart(current); updateMajInfo(); renderList();
+};
 
 document.getElementById('btn-add').onclick = () => document.getElementById('add-form').classList.toggle('hidden');
 document.getElementById('btn-cancel').onclick = () => document.getElementById('add-form').classList.add('hidden');
