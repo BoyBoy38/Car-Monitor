@@ -67,6 +67,12 @@
   .btn-maj{margin-top:10px;width:auto;background:var(--panel2);color:var(--txt);border:1px solid var(--accent);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:.88rem}
   .btn-maj:hover{border-color:var(--good)}
   #maj-save{background:var(--good);color:#08281b;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+  .btn-cmp{float:right;background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:2px 9px;cursor:pointer;font-size:.85rem}
+  .btn-cmp.on{border-color:var(--warn);color:var(--warn);font-weight:700}
+  .cmp-legend{display:flex;gap:18px;font-size:.85rem;margin-bottom:8px}
+  .cmp-legend .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  td.diff, .diff{color:var(--warn);font-weight:700}
+  .cmp-hint{color:var(--muted);font-size:.82rem;margin-top:2px}
 </style>
 </head>
 <body>
@@ -112,6 +118,13 @@
     </form>
   </section>
   <section class="detail" id="detail">
+    <div class="card hidden" id="cmp-card">
+      <h2 id="cmp-title">⚖️ Comparaison</h2>
+      <div class="cmp-hint">Cochez ⚖ sur 2 véhicules de la liste pour les comparer (courbes de cote superposées + caractéristiques).</div>
+      <div class="cmp-legend" id="cmp-legend"></div>
+      <div class="chart-wrap"><svg id="cmp-chart" width="100%" height="240" viewBox="0 0 640 240" preserveAspectRatio="none"></svg></div>
+      <table id="cmp-table" style="margin-top:12px"></table>
+    </div>
     <div class="card"><h2 id="d-name">Sélectionnez un véhicule</h2><div id="d-sub" style="color:var(--muted)"></div></div>
     <div class="grid2">
       <div class="card"><h2>Caractéristiques</h2><table id="d-specs"></table></div>
@@ -246,6 +259,7 @@ const CARS = [
 
 const list = document.getElementById('carList');
 let current = null;
+let cmp = [];
 
 const CUSTOM_KEY = 'automonitor_custom_v1';
 function loadCustom(){ try { return JSON.parse(localStorage.getItem(CUSTOM_KEY)) || []; } catch(e){ return []; } }
@@ -306,6 +320,11 @@ function renderList(){
       <div class="sub">${c.version} · ${c.carburant} · ${c.carrosserie}</div>
       <div class="price">Cote actuelle : ${fmt(c.coteActuelle)} €</div>`;
     div.onclick = () => select(c.id);
+    const b = document.createElement('button');
+    b.className = 'btn-cmp' + (cmp.includes(c.id) ? ' on' : '');
+    b.textContent = '⚖'; b.title = 'Ajouter à la comparaison (2 max)';
+    b.onclick = (e) => { e.stopPropagation(); toggleCmp(c.id); };
+    div.appendChild(b);
     list.appendChild(div);
   });
   if(!list.children.length) list.innerHTML = '<div style="color:var(--muted)">Aucun véhicule ne correspond.</div>';
@@ -369,6 +388,56 @@ document.getElementById('maj-save').onclick = () => {
   document.getElementById('maj-val').value = '';
   drawChart(current); updateMajInfo(); renderList();
 };
+
+function toggleCmp(id){
+  if (cmp.includes(id)) cmp = cmp.filter(x => x !== id);
+  else { cmp.push(id); if (cmp.length > 2) cmp.shift(); }
+  renderList(); renderCmp();
+}
+function renderCmp(){
+  const card = document.getElementById('cmp-card');
+  if (cmp.length < 2){ card.classList.add('hidden'); return; }
+  const a = allCars().find(c => c.id === cmp[0]);
+  const b = allCars().find(c => c.id === cmp[1]);
+  if (!a || !b){ card.classList.add('hidden'); return; }
+  if (!a.cote) a.cote = estimateCote(a); applyOverride(a);
+  if (!b.cote) b.cote = estimateCote(b); applyOverride(b);
+  card.classList.remove('hidden');
+  document.getElementById('cmp-title').textContent = `⚖️ ${a.marque} ${a.modele}  vs  ${b.marque} ${b.modele}`;
+  document.getElementById('cmp-legend').innerHTML =
+    `<span><span class="dot" style="background:#4f8cff"></span>${a.marque} ${a.modele}</span>
+     <span><span class="dot" style="background:#ffb454"></span>${b.marque} ${b.modele}</span>`;
+  drawCompare(a, b);
+  const keys = [...new Set([...Object.keys(a.specs||{}), ...Object.keys(b.specs||{})])];
+  const pkeys = [...new Set([...Object.keys(a.perf||{}), ...Object.keys(b.perf||{})])];
+  const row = (k, va, vb) => `<tr><td>${k}</td><td class="${va!==vb?'diff':''}">${va ?? '—'}</td><td class="${va!==vb?'diff':''}">${vb ?? '—'}</td></tr>`;
+  let html = `<tr><th style="text-align:left;padding:7px 10px;color:var(--muted)"></th><th style="text-align:left;padding:7px 10px;color:#4f8cff">${a.marque} ${a.modele}</th><th style="text-align:left;padding:7px 10px;color:#ffb454">${b.marque} ${b.modele}</th></tr>`;
+  html += `<tr><td colspan="3" style="color:var(--muted);font-size:.8rem">CARACTÉRISTIQUES</td></tr>` + keys.map(k => row(k, a.specs?.[k], b.specs?.[k])).join('');
+  html += `<tr><td colspan="3" style="color:var(--muted);font-size:.8rem">PERFORMANCES</td></tr>` + pkeys.map(k => row(k, a.perf?.[k], b.perf?.[k])).join('');
+  document.getElementById('cmp-table').innerHTML = html;
+}
+function drawCompare(a, b){
+  const svg = document.getElementById('cmp-chart');
+  const data = [a.cote, b.cote];
+  const W = 640, H = 240, padL = 56, padR = 16, padT = 18, padB = 30;
+  const allV = data.flatMap(d => d.map(p => p[1]));
+  const allY = data.flatMap(d => d.map(p => p[0]));
+  const min = Math.min(...allV) * 0.9, max = Math.max(...allV) * 1.05;
+  const ymin = Math.min(...allY), ymax = Math.max(...allY);
+  const x = yr => padL + (W - padL - padR) * (yr - ymin) / Math.max(1, ymax - ymin);
+  const y = v => padT + (H - padT - padB) * (1 - (v - min) / (max - min));
+  let grid = '';
+  for (let g = 0; g <= 4; g++){
+    const gv = min + (max - min) * g / 4;
+    grid += `<line x1="${padL}" y1="${y(gv)}" x2="${W-padR}" y2="${y(gv)}" stroke="#2a3550" stroke-width="1"/>
+      <text x="${padL-8}" y="${y(gv)+4}" fill="#93a0b8" font-size="11" text-anchor="end">${Math.round(gv/1000)}k€</text>`;
+  }
+  const labels = [];
+  for (let yr = ymin; yr <= ymax; yr++) labels.push(`<text x="${x(yr)}" y="${H-8}" fill="#93a0b8" font-size="11" text-anchor="middle">${yr}</text>`);
+  const series = (d, color) => `<polyline points="${d.map(p => `${x(p[0])},${y(p[1])}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5"/>` +
+    d.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4" fill="${color}"/>`).join('');
+  svg.innerHTML = grid + labels.join('') + series(a.cote, '#4f8cff') + series(b.cote, '#ffb454');
+}
 
 document.getElementById('btn-add').onclick = () => document.getElementById('add-form').classList.toggle('hidden');
 document.getElementById('btn-cancel').onclick = () => document.getElementById('add-form').classList.add('hidden');
