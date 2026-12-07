@@ -550,6 +550,43 @@ const CARS = [
     annonces:[{titre:"Volvo XC60 B4 197 ch — 2022", annee:2022, km:"35 000 km", lieu:"France", prix:"41,500 €".replace(","," "), etat:"Occasion"}] },
 ];
 
+const MODELS_DB = {
+  "BMW": ["Série 1","Série 2","Série 2 Gran Coupé","Série 3","Série 4","Série 5","Série 6 GT","Série 7","Série 8","X1","X2","X3","X4","X5","X6","X7","Z4","M2","M3","M4","M5","M8","i4","iX1","iX3","iX","i7","i5"],
+  "Mercedes-Benz": ["Classe A","Classe B","Classe C","Classe CLA","Classe CLS","Classe E","Classe GLA","Classe GLB","Classe GLC","Classe GLE","Classe GLS","Classe S","AMG GT","EQB","EQC","EQE","EQS","SL","Maybach"],
+  "Audi": ["A1","A3","A4","A5","A6","A7","A8","Q2","Q3","Q5","Q7","Q8","TT","R8","e-tron","e-tron GT","RS3","RS4","RS5","RS6","S3","S4","S5"],
+  "Volkswagen": ["Polo","Golf","Passat","Arteon","Tiguan","Touareg","T-Cross","T-Roc","Touran","ID.3","ID.4","ID.5","ID.Buzz","up!","Caddy","California","Amarok"],
+  "Peugeot": ["108","208","2008","308","408","508","3008","5008","2008 II"," Rifter","Partner","Expert","Boxer"],
+  "Renault": ["Clio","Captur","Mégane","Austral","Arkana","Scénic","Espace","Talisman","Twingo","Zoe","Kangoo","Trafic","Master"],
+  "Toyota": ["Aygo","Yaris","Corolla","Camry","C-HR","RAV4","Highlander","Proace","Land Cruiser","GR Yaris","bZ4X","Hilux"],
+  "Ford": ["Fiesta","Focus","Mondeo","Puma","Kuga","EcoSport","Edge","S-Max","Galaxy","Mustang Mach-E","Tourneo","Transit","Ranger"],
+  "Citroën": ["C1","C3","C3 Aircross","C4","C4 Cactus","C5 Aircross","C5 X","Berlingo","Spacetourer","Jumpy","Jumper"],
+  "Opel": ["Adam","Corsa","Astra","Insignia","Crossland","Mokka","Grandland","Zafira","Combo","Vivaro"],
+  "Nissan": ["Micra","Juke","Qashqai","X-Trail","Leaf","Ariya","370Z","GT-R","Navara","Townstar"],
+  "Mazda": ["Mazda 2","Mazda 3","CX-3","CX-5","CX-30","CX-60","MX-5"],
+  "Hyundai": ["i10","i20","i30","Bayon","Kona","Tucson","Santa Fe","Ioniq 5","Ioniq 6","Staria"],
+  "Kia": ["Picanto","Rio","Ceed","Sportage","Niro","Sorento","EV6","EV9","Stonic","XCeed"],
+  "SEAT": ["Ibiza","Arona","Leon","Ateca","Tarraco","Formentor"],
+  "Dacia": ["Sandero","Spring","Duster","Jogger","Logan"],
+  "Volvo": ["XC40","XC60","XC90","S60","V60","S90","V90","EX30","EX90","C40"],
+  "Škoda": ["Fabia","Scala","Octavia","Superb","Kamiq","Karoq","Kodiaq","Enyaq"],
+  "Fiat": ["500","Panda","Tipo","500X","500L","Doblo","Ducato","E-Ducato"],
+  "Cupra": ["Formentor","Leon","Ateca","Born"],
+  "Alpine": ["A110"],
+  "Tesla": ["Model 3","Model Y","Model S","Model X"],
+  "Porsche": ["911","718 Boxster","718 Cayman","Panamera","Macan","Cayenne","Taycan"],
+  "MINI": ["3 portes","5 portes","Clubman","Countryman","Cabrio","Electric"],
+  "Jeep": ["Renegade","Compass","Cherokee","Wrangler","Avenger","Grand Cherokee"],
+  "Suzuki": ["Swift","Vitara","S-Cross","Jimny","Ignis","Baleno","Across"],
+  "Honda": ["Jazz","Civic","HR-V","CR-V","e:ny1"],
+  "Lancia": ["Ypsilon"],
+  "DS Automobiles": ["DS 3","DS 4","DS 7","DS 9"],
+  "Lexus": ["UX","NX","RX","IS","ES","LBX"],
+  "Subaru": ["XV","Forester","Outback","Impreza","Levorg"],
+  "Mitsubishi": ["ASX","Eclipse Cross","Outlander","Space Star","L200"],
+  "Land Rover": ["Defender","Discovery","Discovery Sport","Range Rover","Range Rover Sport","Range Rover Evoque","Range Rover Velar"],
+  "Jaguar": ["XE","XF","F-Pace","E-Pace","I-Pace","F-Type"]
+};
+
 const list = document.getElementById('carList');
 let current = null;
 let cmp = [];
@@ -770,7 +807,9 @@ function drawCompare(a, b){
 
   const sM = makeCombo('sel-marque', 'list-marque', () => currentMakes, make => {
     // Source locale immédiate (fonctionne toujours), enrichie en ligne si possible
-    currentModels = uniq(CARS.filter(c => c.marque.toLowerCase() === make.toLowerCase()).map(c => c.modele)).sort((a,b)=>a.localeCompare(b));
+    const dbKey = Object.keys(MODELS_DB).find(k => k.toLowerCase() === make.toLowerCase());
+    const localModels = CARS.filter(c => c.marque.toLowerCase() === make.toLowerCase()).map(c => c.modele);
+    currentModels = uniq((dbKey ? MODELS_DB[dbKey] : []).concat(localModels)).sort((a,b)=>a.localeCompare(b));
     setStage(document.getElementById('sel-modele'), '2. Tapez le modèle…', currentModels.length > 0);
     setStage(document.getElementById('sel-carb'), '3. Tapez le carburant…', false);
     setStage(document.getElementById('sel-gen'), '4. Tapez l\'année…', false);
@@ -849,7 +888,7 @@ function drawCompare(a, b){
   });
 
   // Chargement initial des marques (NHTSA en ligne, repli catalogue local)
-  currentMakes = uniq(CARS.map(c => c.marque)).sort((a,b)=>a.localeCompare(b));
+  currentMakes = uniq(CARS.map(c => c.marque).concat(Object.keys(MODELS_DB))).sort((a,b)=>a.localeCompare(b));
   setStage(sM, '1. Tapez la marque… (ex: BMW)', true);
   api('https://vpic.nhtsa.dot.gov/api/vehicles/GetAllMakes?format=json')
     .then(d => {
