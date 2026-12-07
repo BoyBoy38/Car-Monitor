@@ -107,6 +107,7 @@
         <div class="combo"><input id="sel-gen" placeholder="4. Tapez l'année… (ex: 2022)" autocomplete="off" disabled><ul class="combo-list hidden" id="list-gen"></ul></div>
       </div>
 <div style="font-size:.78rem;color:var(--muted);margin-top:6px">Tapez directement dans chaque champ pour filtrer. L'appli remplit seule caractéristiques, performances, cote et annonces (données en ligne).</div>
+      <div id="picker-status" style="font-size:.75rem;color:var(--good);margin-top:4px"></div>
     </div>
     <div class="list" id="carList"></div>
     <button class="btn-add" id="btn-add">＋ Ajouter un véhicule manuellement</button>
@@ -820,9 +821,10 @@ function drawCompare(a, b){
           currentModels = uniq(currentModels.concat(remote)).sort((a,b)=>a.localeCompare(b));
           const mo = document.getElementById('sel-modele');
           if (!mo.disabled) mo.dispatchEvent(new Event('input'));
+          document.getElementById('picker-status').textContent = '🌐 En ligne — ' + currentModels.length + ' modèles ' + make + ' (NHTSA + local)';
         }
       })
-      .catch(() => {}); // hors ligne : on garde le catalogue local
+      .catch(() => { document.getElementById('picker-status').textContent = '🌐 Hors ligne pour cette marque — modèles du catalogue local'; });
   });
 
   const sMo = makeCombo('sel-modele', 'list-modele', () => currentModels, () => {
@@ -890,15 +892,17 @@ function drawCompare(a, b){
   // Chargement initial des marques (NHTSA en ligne, repli catalogue local)
   currentMakes = uniq(CARS.map(c => c.marque).concat(Object.keys(MODELS_DB))).sort((a,b)=>a.localeCompare(b));
   setStage(sM, '1. Tapez la marque… (ex: BMW)', true);
+  document.getElementById('picker-status').textContent = '🌐 Base locale chargée — connexion à la base en ligne NHTSA…';
   api('https://vpic.nhtsa.dot.gov/api/vehicles/GetAllMakes?format=json')
     .then(d => {
       const remote = (d.Results||[]).map(m => m.MakeName).filter(Boolean);
       if (remote.length){
         currentMakes = uniq(currentMakes.concat(remote)).sort((a,b)=>a.localeCompare(b));
         sM.dispatchEvent(new Event('input'));
+        document.getElementById('picker-status').textContent = '🌐 En ligne — ' + currentMakes.length + ' marques (base NHTSA + catalogue local)';
       }
     })
-    .catch(() => {}); // hors ligne : catalogue local déjà chargé
+    .catch(() => { document.getElementById('picker-status').textContent = '🌐 Connexion NHTSA indisponible — catalogue local actif (' + currentMakes.length + ' marques)'; });
 })();
 
 document.getElementById('btn-add').onclick = () => document.getElementById('add-form').classList.toggle('hidden');
