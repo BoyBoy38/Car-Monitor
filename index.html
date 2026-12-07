@@ -96,12 +96,16 @@
     <div class="card" style="padding:12px;margin-bottom:12px;background:var(--panel2)">
       <b style="font-size:.9rem">🔎 Trouver un véhicule</b>
       <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px">
-        <select id="sel-marque"><option value="">1. Marque…</option></select>
-        <select id="sel-modele" disabled><option value="">2. Modèle…</option></select>
-        <select id="sel-carb" disabled><option value="">3. Carburant…</option></select>
-        <select id="sel-gen" disabled><option value="">4. Génération…</option></select>
+        <input id="sel-marque" list="dl-marque" placeholder="1. Tapez la marque… (ex: BMW)" autocomplete="off" disabled>
+        <datalist id="dl-marque"></datalist>
+        <input id="sel-modele" list="dl-modele" placeholder="2. Tapez le modèle…" autocomplete="off" disabled>
+        <datalist id="dl-modele"></datalist>
+        <input id="sel-carb" list="dl-carb" placeholder="3. Carburant…" autocomplete="off" disabled>
+        <datalist id="dl-carb"></datalist>
+        <input id="sel-gen" list="dl-gen" placeholder="4. Génération (année)…" autocomplete="off" disabled>
+        <datalist id="dl-gen"></datalist>
       </div>
-      <div style="font-size:.78rem;color:var(--muted);margin-top:6px">L'appli remplit seule caractéristiques, performances, cote et annonces.</div>
+      <div style="font-size:.78rem;color:var(--muted);margin-top:6px">Tapez directement dans chaque champ pour filtrer. L'appli remplit seule caractéristiques, performances, cote et annonces (données en ligne).</div>
     </div>
     <div class="list" id="carList"></div>
     <button class="btn-add" id="btn-add">＋ Ajouter un véhicule manuellement</button>
@@ -728,11 +732,17 @@ function drawCompare(a, b){
   svg.innerHTML = grid + labels.join('') + series(a.cote, '#4f8cff') + series(b.cote, '#ffb454');
 }
 
-// --- Sélecteur guidé Marque → Modèle → Carburant → Génération (données en ligne via l'API publique NHTSA) ---
+// --- Sélecteur guidé Marque → Modèle → Carburant → Génération (champs texte filtrables + données en ligne NHTSA) ---
 (function initPicker(){
   const sM = document.getElementById('sel-marque'), sMo = document.getElementById('sel-modele'),
         sC = document.getElementById('sel-carb'), sG = document.getElementById('sel-gen');
-  const fill = (sel, values, label) => { sel.innerHTML = `<option value="">${label}</option>` + values.map(v => `<option value="${v}">${v}</option>`).join(''); sel.disabled = values.length === 0; };
+  const dl = { selM: 'dl-marque', selMo: 'dl-modele', selC: 'dl-carb', selG: 'dl-gen' };
+  const fill = (input, dlId, values, placeholder) => {
+    document.getElementById(dlId).innerHTML = values.map(v => `<option value="${v}">`).join('');
+    input.placeholder = placeholder; input.disabled = values.length === 0 && input !== sM;
+    if (input === sM) input.disabled = false;
+  };
+  const reset = (input, dlId, ph) => { document.getElementById(dlId).innerHTML = ''; input.value=''; input.placeholder = ph; input.disabled = true; };
   const uniq = arr => [...new Set(arr)];
   const enc = encodeURIComponent;
   const api = url => fetch(url).then(r => r.json());
@@ -740,28 +750,29 @@ function drawCompare(a, b){
   const annees = []; for (let y = new Date().getFullYear(); y >= 2015; y--) annees.push(String(y));
 
   // 1. Marques : base en ligne NHTSA, repli sur le catalogue local si hors connexion
-  sM.innerHTML = '<option value="">Chargement des marques en ligne…</option>'; sM.disabled = true;
+  sM.placeholder = 'Chargement des marques en ligne…';
   api('https://vpic.nhtsa.dot.gov/api/vehicles/GetAllMakes?format=json')
-    .then(d => fill(sM, uniq((d.Results||[]).map(m => m.MakeName).filter(Boolean)).sort((a,b)=>a.localeCompare(b)), '1. Marque…'))
-    .catch(() => { fill(sM, uniq(CARS.map(c => c.marque)), '1. Marque… (mode hors ligne)'); });
+    .then(d => fill(sM, dl.selM, uniq((d.Results||[]).map(m => m.MakeName).filter(Boolean)).sort((a,b)=>a.localeCompare(b)), '1. Tapez la marque…'))
+    .catch(() => fill(sM, dl.selM, uniq(CARS.map(c => c.marque)), '1. Tapez la marque… (mode hors ligne)'));
 
-  sM.onchange = () => {
-    sMo.innerHTML = '<option value="">Chargement des modèles…</option>'; sMo.disabled = false;
-    fill(sC, [], '3. Carburant…'); fill(sG, [], '4. Génération (année)…');
+  sM.addEventListener('change', () => {
+    if (!sM.value) return;
+    sMo.placeholder = 'Chargement des modèles…'; sMo.disabled = false; sMo.value='';
+    reset(sC, dl.selC, '3. Carburant…'); reset(sG, dl.selG, '4. Génération (année)…');
     api(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMake/${enc(sM.value)}?format=json`)
-      .then(d => fill(sMo, uniq((d.Results||[]).map(m => m.ModelName).filter(Boolean)).sort((a,b)=>a.localeCompare(b)), '2. Modèle…'))
-      .catch(() => fill(sMo, uniq(CARS.filter(c => c.marque === sM.value).map(c => c.modele)), '2. Modèle… (hors ligne)'));
-  };
+      .then(d => fill(sMo, dl.selMo, uniq((d.Results||[]).map(m => m.ModelName).filter(Boolean)).sort((a,b)=>a.localeCompare(b)), '2. Tapez le modèle…'))
+      .catch(() => fill(sMo, dl.selMo, uniq(CARS.filter(c => c.marque === sM.value).map(c => c.modele)), '2. Tapez le modèle… (hors ligne)'));
+  });
 
-  sMo.onchange = () => { fill(sC, CARBURANTS, '3. Carburant…'); fill(sG, [], '4. Génération (année)…'); };
+  sMo.addEventListener('change', () => { if (!sMo.value) return; fill(sC, dl.selC, CARBURANTS, '3. Carburant…'); reset(sG, dl.selG, '4. Génération (année)…'); });
+  sC.addEventListener('change', () => { if (!sC.value) return; fill(sG, dl.selG, annees, '4. Tapez l\'année…'); });
 
-  sC.onchange = () => { fill(sG, annees, '4. Génération (année)…'); };
-
-  sG.onchange = () => {
+  sG.addEventListener('change', () => {
     if (!sG.value) return;
     const year = parseInt(sG.value);
+    if (isNaN(year)){ reset(sG, dl.selG, '4. Tapez une année valide…'); return; }
     const local = CARS.find(c => c.marque.toLowerCase() === sM.value.toLowerCase() && c.modele.toLowerCase() === sMo.value.toLowerCase());
-    sG.innerHTML = '<option value="">Récupération des données en ligne…</option>';
+    sG.placeholder = 'Récupération des données en ligne…';
     api(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear?make=${enc(sM.value)}&model=${enc(sMo.value)}&year=${year}&format=json`)
       .then(d => {
         const results = d.Results || [];
@@ -790,7 +801,9 @@ function drawCompare(a, b){
         } else if (!arr.some(c => c.id === entry.id)){
           arr.push(entry); saveCustom(arr);
         }
-        sM.value = ''; fill(sMo, [], '2. Modèle…'); fill(sC, [], '3. Carburant…'); fill(sG, [], '4. Génération (année)…');
+        reset(sM, dl.selM, '1. Tapez la marque…'); reset(sMo, dl.selMo, '2. Tapez le modèle…');
+        reset(sC, dl.selC, '3. Carburant…'); reset(sG, dl.selG, '4. Génération (année)…');
+        sM.disabled = false;
         renderList(); select(entry.id);
       })
       .catch(() => {
@@ -802,10 +815,10 @@ function drawCompare(a, b){
           renderList(); select(entry.id);
         } else {
           alert('Modèle introuvable en ligne pour cette année. Choisissez une autre année ou utilisez le formulaire manuel.');
-          fill(sG, annees, '4. Génération (année)…');
+          fill(sG, dl.selG, annees, '4. Tapez l\'année…');
         }
       });
-  };
+  });
 })();
 
 document.getElementById('btn-add').onclick = () => document.getElementById('add-form').classList.toggle('hidden');
