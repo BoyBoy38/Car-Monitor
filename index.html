@@ -769,19 +769,21 @@ function drawCompare(a, b){
   const setStage = (input, ph, enabled) => { input.placeholder = ph; input.disabled = !enabled; };
 
   const sM = makeCombo('sel-marque', 'list-marque', () => currentMakes, make => {
-    currentModels = [];
-    setStage(document.getElementById('sel-modele'), 'Chargement des modèles en ligne…', true);
+    // Source locale immédiate (fonctionne toujours), enrichie en ligne si possible
+    currentModels = uniq(CARS.filter(c => c.marque.toLowerCase() === make.toLowerCase()).map(c => c.modele)).sort((a,b)=>a.localeCompare(b));
+    setStage(document.getElementById('sel-modele'), '2. Tapez le modèle…', currentModels.length > 0);
     setStage(document.getElementById('sel-carb'), '3. Tapez le carburant…', false);
     setStage(document.getElementById('sel-gen'), '4. Tapez l\'année…', false);
     api(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMake/${enc(make)}?format=json`)
       .then(d => {
-        currentModels = uniq((d.Results||[]).map(m => m.ModelName).filter(Boolean)).sort((a,b)=>a.localeCompare(b));
-        setStage(document.getElementById('sel-modele'), '2. Tapez le modèle…', true);
+        const remote = (d.Results||[]).map(m => m.ModelName).filter(Boolean);
+        if (remote.length){
+          currentModels = uniq(currentModels.concat(remote)).sort((a,b)=>a.localeCompare(b));
+          const mo = document.getElementById('sel-modele');
+          if (!mo.disabled) mo.dispatchEvent(new Event('input'));
+        }
       })
-      .catch(() => {
-        currentModels = uniq(CARS.filter(c => c.marque === make).map(c => c.modele));
-        setStage(document.getElementById('sel-modele'), '2. Tapez le modèle… (catalogue local)', currentModels.length > 0);
-      });
+      .catch(() => {}); // hors ligne : on garde le catalogue local
   });
 
   const sMo = makeCombo('sel-modele', 'list-modele', () => currentModels, () => {
@@ -847,16 +849,17 @@ function drawCompare(a, b){
   });
 
   // Chargement initial des marques (NHTSA en ligne, repli catalogue local)
-  setStage(sM, 'Chargement des marques en ligne…', false);
+  currentMakes = uniq(CARS.map(c => c.marque)).sort((a,b)=>a.localeCompare(b));
+  setStage(sM, '1. Tapez la marque… (ex: BMW)', true);
   api('https://vpic.nhtsa.dot.gov/api/vehicles/GetAllMakes?format=json')
     .then(d => {
-      currentMakes = uniq((d.Results||[]).map(m => m.MakeName).filter(Boolean)).sort((a,b)=>a.localeCompare(b));
-      setStage(sM, '1. Tapez la marque… (ex: BMW)', true);
+      const remote = (d.Results||[]).map(m => m.MakeName).filter(Boolean);
+      if (remote.length){
+        currentMakes = uniq(currentMakes.concat(remote)).sort((a,b)=>a.localeCompare(b));
+        sM.dispatchEvent(new Event('input'));
+      }
     })
-    .catch(() => {
-      currentMakes = uniq(CARS.map(c => c.marque));
-      setStage(sM, '1. Tapez la marque… (catalogue local, hors ligne)', true);
-    });
+    .catch(() => {}); // hors ligne : catalogue local déjà chargé
 })();
 
 document.getElementById('btn-add').onclick = () => document.getElementById('add-form').classList.toggle('hidden');
