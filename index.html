@@ -84,7 +84,10 @@
 <header>
   <h1>Auto<span>Monitor</span></h1>
   <div class="searchbar">
-    <input type="text" id="q" placeholder="Rechercher une marque, un modèle…">
+    <div class="combo" style="flex:1;display:flex">
+      <input type="text" id="q" placeholder="Tapez marque + modèle (ex: BMW X5, 911 Carrera)…" style="width:100%">
+      <ul class="combo-list hidden" id="search-sugg" style="min-width:280px"></ul>
+    </div>
     <select id="f-carburant">
       <option value="">Tous carburants</option>
       <option>Essence</option><option>Diesel</option><option>Hybride</option><option>Électrique</option>
@@ -979,6 +982,105 @@ function drawChart(c){
 document.getElementById('q').addEventListener('input', renderList);
 document.getElementById('f-carburant').addEventListener('change', renderList);
 document.getElementById('f-carrosserie').addEventListener('change', renderList);
+
+// --- Recherche globale "marque + modèle" avec suggestions (catalogue local + NHTSA en ligne) ---
+(function initSearch(){
+  const q = document.getElementById('q'), sugg = document.getElementById('search-sugg');
+  let deb, lastResults = [];
+  const enc = encodeURIComponent;
+  const api = url => fetch(url).then(r => r.json());
+  const uniq2 = arr => [...new Set(arr)];
+  const allMakesLocal = () => uniq2(CARS.map(c => c.marque).concat(Object.keys(MODELS_DB)));
+  const modelsOf = mk => uniq2((MODELS_DB[mk] || []).concat(CARS.filter(c => c.marque === mk).map(c => c.modele)));
+
+  function localCandidates(query){
+    const toks = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!toks.length) return [];
+    const out = [];
+    for (const mk of allMakesLocal()){
+      for (const mo of modelsOf(mk)){
+        const hay = (mk + ' ' + mo).toLowerCase();
+        if (toks.every(t => hay.includes(t))) out.push({ marque: mk, modele: mo });
+      }
+    }
+    return out;
+  }
+
+  function addOrSelect(marque, modele){
+    const existing = allCars().find(c => c.marque.toLowerCase() === marque.toLowerCase() && c.modele.toLowerCase() === modele.toLowerCase());
+    if (existing){ select(existing.id); return; }
+    const src = CARS.find(c => c.marque.toLowerCase() === marque.toLowerCase() && c.modele.toLowerCase() === modele.toLowerCase());
+    let entry;
+    if (src){
+      entry = JSON.parse(JSON.stringify(src));
+      entry.id = 'web-' + src.id; entry.custom = true; entry.coteUpdated = COTE_MAJ;
+    } else {
+      const yr = new Date().getFullYear();
+      entry = { id: 'web-' + marque + '-' + modele + '-' + yr, custom: true, fromWeb: true, marque, modele,
+        generation: `${modele} ${yr} (données en ligne NHTSA)`, version: `Année ${yr}`, carrosserie: '—', carburant: '—',
+        annee: yr, prixNeuf: 0, coteActuelle: 0, coteUpdated: COTE_MAJ,
+        specs: { Source: 'NHTSA (en ligne)' }, perf: { "0 à 100 km/h": '—', "1000 m DA": '—', "Vitesse max": '—', "Consommation": '—' }, equip: [] };
+      // enrichissement en ligne si possible
+      api(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear?make=${enc(marque)}&model=${enc(modele)}&year=${yr}&format=json`)
+        .then(d => {
+          const rs = d.Results || [];
+          const get = n => { const it = rs.find(r => r.Variable === n && r.Value); return it ? it.Value : null; };
+          entry.specs = { Moteur: get('Engine Configuration') || '—', Cylindrée: get('Displacement (L)') ? get('Displacement (L)') + ' L' : '—',
+            Puissance: get('Engine Horsepower') ? get('Engine Horsepower') + ' ch' : '—', Boîte: get('Transmission Style') || '—',
+            Transmission: get('Drive Type') || '—', Carrosserie: get('Body Class') || '—' };
+          if (current && current.id === entry.id) select(entry.id);
+        }).catch(() => {});
+    }
+    const arr = loadCustom();
+    if (arr.length >= 20 && !arr.some(c => c.id === entry.id)){ alert('Votre liste est pleine (20 véhicules max).'); return; }
+    if (!arr.some(c => c.id === entry.id)){ arr.push(entry); saveCustom(arr); }
+    q.value = ''; sugg.classList.add('hidden'); renderList(); select(entry.id);
+  }
+
+  function renderSugg(results){
+    lastResults = results;
+    sugg.innerHTML = results.length
+      ? results.map((r,i) => `<li data-i="${i}">${r.marque} ${r.modele}${r.remote ? ' <span style="color:var(--good);font-size:.75rem">🌐 en ligne</span>' : ''}</li>`).join('')
+      : '<li class="empty">Aucun résultat — essayez "BMW X5"</li>';
+    sugg.classList.remove('hidden');
+  }
+
+  q.addEventListener('input', () => {
+    clearTimeout(deb);
+    deb = setTimeout(() => {
+      const query = q.value.trim();
+      if (query.length < 2){ sugg.classList.add('hidden'); renderList(); return; }
+      const local = localCandidates(query).slice(0, 12);
+      renderSugg(local);
+      // complément en ligne : marques correspondant au 1er mot
+      if (local.length < 8){
+        const toks = query.toLowerCase().split(/\s+/);
+        const mkMatches = allMakesLocal().filter(m => m.toLowerCase().includes(toks[0])).slice(0, 3);
+        Promise.all(mkMatches.map(mk =>
+          api(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMake/${enc(mk)}?format=json`)
+            .then(d => (d.Results||[]).map(m => m.ModelName).filter(Boolean)
+              .filter(mo => toks.every(t => (mk+' '+mo).toLowerCase().includes(t)))
+              .map(mo => ({ marque: mk, modele: mo, remote: true })))
+            .catch(() => [])
+        )).then(groups => {
+          const remote = uniq2(groups.flat().map(r => r.marque + '|' + r.modele)).map(k => { const [marque, modele] = k.split('|'); return { marque, modele, remote: true }; });
+          const merged = uniq2(local.concat(remote).map(r => r.marque + '|' + r.modele)).map(k => { const [marque, modele] = k.split('|'); return { marque, modele, remote: !local.some(l => l.marque === marque && l.modele === modele) }; });
+          if (q.value.trim() === query) renderSugg(merged.slice(0, 15));
+        });
+      }
+      renderList();
+    }, 250);
+  });
+
+  sugg.addEventListener('mousedown', e => {
+    const li = e.target.closest('li');
+    if (!li || li.classList.contains('empty')) return;
+    e.preventDefault();
+    const r = lastResults[parseInt(li.dataset.i)];
+    if (r) addOrSelect(r.marque, r.modele);
+  });
+  q.addEventListener('blur', () => setTimeout(() => sugg.classList.add('hidden'), 200));
+})();
 
 renderList();
 </script>
