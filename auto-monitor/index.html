@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auto Monitor — Caractéristiques & cote automobile</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Auto Monitor</h1>
+    <p>Caractéristiques, équipements, cote sur 5 ans et annonces pour un véhicule.</p>
+  </header>
+
+  <main>
+    <section class="panel" id="panel-selection">
+      <h2>1. Sélection du véhicule</h2>
+      <div class="selection-ligne">
+        <table class="table-selection">
+          <thead>
+            <tr>
+              <th>Marque</th>
+              <th>Modèle</th>
+              <th>Version</th>
+              <th>Génération</th>
+              <th>Année Min</th>
+              <th>Année Max</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><input id="f-marque" list="liste-marques" placeholder="ex. BMW" autocomplete="off"></td>
+              <td><input id="f-modele" list="liste-modeles" placeholder="ex. Série 2" autocomplete="off"></td>
+              <td><input id="f-version" placeholder="facultatif"></td>
+              <td><input id="f-generation" placeholder="facultatif"></td>
+              <td><input id="f-annee-min" type="number" min="1950" max="2030" placeholder="facultatif"></td>
+              <td><input id="f-annee-max" type="number" min="1950" max="2030" placeholder="facultatif"></td>
+            </tr>
+          </tbody>
+        </table>
+        <button id="btn-ok" class="btn-ok" disabled>OK</button>
+      </div>
+      <datalist id="liste-marques"></datalist>
+      <datalist id="liste-modeles"></datalist>
+      <p class="aide">Le bouton OK s'active dès que <strong>Marque</strong> et <strong>Modèle</strong> sont renseignés. Les autres champs sont facultatifs.</p>
+    </section>
+
+    <section class="panel hidden" id="panel-versions">
+      <h2>2. Versions trouvées</h2>
+      <p class="aide" id="versions-compteur"></p>
+      <div id="versions-liste" class="versions-liste"></div>
+    </section>
+
+    <section class="panel hidden" id="panel-fiche">
+      <h2>3. Fiche véhicule</h2>
+      <h3 id="fiche-titre"></h3>
+      <div class="fiche-grille">
+        <div class="bloc">
+          <h4>Caractéristiques</h4>
+          <div id="fiche-specs" class="specs"></div>
+        </div>
+        <div class="bloc">
+          <h4>Équipements</h4>
+          <div id="fiche-equipements" class="equipements"></div>
+        </div>
+      </div>
+      <div class="bloc">
+        <h4>Cote — tendance sur 5 ans</h4>
+        <div class="cote-resume">
+          <span class="cote-actuelle" id="cote-actuelle"></span>
+          <span class="cote-tendance" id="cote-tendance"></span>
+        </div>
+        <svg id="cote-chart" viewBox="0 0 640 260" role="img" aria-label="Courbe de la cote sur 5 ans"></svg>
+      </div>
+      <div class="bloc">
+        <h4>Annonces correspondantes</h4>
+        <div id="fiche-annonces" class="annonces"></div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="panel-comparaison">
+      <h2>Comparaison</h2>
+      <div id="comparaison-table"></div>
+    </section>
+  </main>
+
+  <script src="data/vehicules.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
